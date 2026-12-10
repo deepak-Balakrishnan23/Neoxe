@@ -6,8 +6,12 @@ use super::{
 /// A `.fig` Save as result is an export; only native saves report that the document was saved
 /// (and when its font record may be incomplete).
 pub(crate) fn file_saved(app: &mut FigApp, result: &Value) {
-    if result["format"] == "fig" {
-        fig_exported(app, result);
+    let left_out = result["warnings"].as_array().map_or(0, Vec::len);
+    if result["format"] == "fig" && left_out > 0 {
+        // A `.fig` file says how much it left out.
+        app.toast(trn("Saved {name}; {n} kinds of content were left out", left_out, &[("name", &result_file_name(result))]));
+    } else if result["format"] == "fig" {
+        app.toast(trf("Saved {name}", &[("name", &result_file_name(result))]));
     } else if result["warnings"].as_array().is_some_and(|w| !w.is_empty()) {
         // A native save warns only that its font record may be incomplete (#1025).
         app.toast(trf(

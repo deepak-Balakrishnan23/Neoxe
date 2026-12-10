@@ -47,6 +47,9 @@ mod shape;
 
 /// Most layers written, and deepest nesting followed (the import's limits).
 const MAX_NODES: usize = crate::rest::MAX_NODES;
+
+/// The warning of an export that reached [`MAX_NODES`] and left the remaining layers out.
+pub const TOO_MANY_LAYERS: &str = "the document has more layers than a .fig file is read with; the rest were left out";
 const MAX_DEPTH: usize = 256;
 /// Largest `canvas.fig` and image written (what the import reads).
 const MAX_CANVAS: u64 = craft_fig::MAX_CANVAS;

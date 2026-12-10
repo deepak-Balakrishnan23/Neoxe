@@ -1,4 +1,4 @@
-//! Save As can write an experimental `.fig` copy without replacing native save state.
+//! Saving writes `.fig` (the default) or `.neoxe` by the file's extension.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -148,136 +148,124 @@ fn read_fig(path: &std::path::Path, result: &Value) -> neoxe_doc::Document {
     assert_eq!(result["format"], "fig");
     assert_eq!(result["bytes"], bytes.len());
     assert!(result["warnings"].is_array());
-    assert!(neoxe_format::load_bytes(&bytes).is_err(), "a .fig copy must not contain native NeoXe data");
+    assert!(neoxe_format::load_bytes(&bytes).is_err(), "a .fig file must not contain native NeoXe data");
     neoxe_format::fig::import(&bytes, "Copy").unwrap().0
 }
 
+/// The tab now belongs to the `.fig` file at `path`: saved, named after it, and in Recent.
+fn assert_saved_to(s: &Session, path: &std::path::Path) {
+    let ds = s.ds().unwrap();
+    assert_eq!(ds.path.as_deref(), path.to_str());
+    assert!(!ds.is_dirty());
+    assert_eq!(ds.doc.name, path.file_stem().unwrap().to_string_lossy());
+    assert!(s.prefs.recent_files.iter().any(|f| f == path.to_str().unwrap()));
+}
+
 #[test]
-fn fig_save_as_keeps_native_path_dirty_state_and_history() {
+fn saving_as_fig_makes_the_fig_file_the_documents_file() {
     let mut files = SaveFiles::new();
     let native = files.path("design.neoxe");
-    let copy = files.path("copy.fig");
+    let fig = files.path("design copy.fig");
     let mut s = Session::new();
     rect(&mut s, "Saved rectangle");
     s.execute("file.saveAs", &json!({"path": native.to_string_lossy()})).unwrap();
     let saved = std::fs::read(&native).unwrap();
     rect(&mut s, "New rectangle");
-    s.execute("comment.add", &json!({"x": 0, "y": 0, "text": "Copy warning"})).unwrap();
-    s.execute("file.saveVersion", &json!({"name": "Before copy"})).unwrap();
-    rect(&mut s, "Undone rectangle");
-    s.undo().unwrap();
-    let before = s.ds().unwrap().clone();
-    let recent = s.prefs.recent_files.clone();
-    assert!(before.is_dirty());
-    assert!(!before.history.redo.is_empty());
+    s.execute("comment.add", &json!({"x": 0, "y": 0, "text": "Left out"})).unwrap();
+    s.execute("file.saveVersion", &json!({"name": "Before"})).unwrap();
 
-    let result = s.execute("file.saveAs", &json!({"path": copy.to_string_lossy()})).unwrap();
-    let imported = read_fig(&copy, &result);
-    assert!(imported.nodes().any(|n| n.name == "New rectangle"));
-    assert!(!imported.nodes().any(|n| n.name == "Undone rectangle"));
-    assert!(result["warnings"].as_array().unwrap().iter().any(|w| w == "comments were left out"));
-    assert_save_state_unchanged(&s, &before, &recent);
+    let result = s.execute("file.saveAs", &json!({"path": fig.to_string_lossy()})).unwrap();
+    let written = read_fig(&fig, &result);
+    assert!(written.nodes().any(|n| n.name == "New rectangle"));
+    let warnings = result["warnings"].as_array().unwrap();
+    assert!(warnings.iter().any(|w| w == "comments were left out"), "{warnings:?}");
+    assert!(warnings.iter().any(|w| w.as_str().unwrap().starts_with("version history was left out")), "{warnings:?}");
+    assert_saved_to(&s, &fig);
+    assert_eq!(std::fs::read(&native).unwrap(), saved, "the .neoxe file stays as it was");
+
+    // Save writes the .fig file again.
+    rect(&mut s, "Later rectangle");
+    assert!(s.ds().unwrap().is_dirty());
+    let again = s.execute("file.save", &json!({})).unwrap();
+    assert!(read_fig(&fig, &again).nodes().any(|n| n.name == "Later rectangle"));
+    assert_saved_to(&s, &fig);
     assert_eq!(std::fs::read(&native).unwrap(), saved);
-
-    s.execute("file.save", &json!({})).unwrap();
-    assert!(!s.ds().unwrap().is_dirty());
-    assert_eq!(s.ds().unwrap().path.as_deref(), native.to_str());
-    let persisted = neoxe_format::load_bytes_with_versions(&std::fs::read(&native).unwrap()).unwrap();
-    assert!(persisted.doc.nodes().any(|n| n.name == "New rectangle"));
-    assert_eq!(persisted.versions[0].name, "Before copy");
-    assert_eq!(std::fs::read(&copy).unwrap().len(), result["bytes"].as_u64().unwrap() as usize);
 }
 
 #[test]
-fn unsaved_fig_copy_remains_unsaved() {
+fn saving_a_new_document_as_fig_marks_it_saved() {
     let mut files = SaveFiles::new();
-    let copy = files.path("unsaved.fig");
+    let fig = files.path("new.fig");
     let mut s = Session::new();
     rect(&mut s, "Unsaved rectangle");
-    let before = s.ds().unwrap().clone();
-    let recent = s.prefs.recent_files.clone();
-    let result = s.execute("file.saveAs", &json!({"path": copy.to_string_lossy()})).unwrap();
-    assert!(read_fig(&copy, &result).nodes().any(|n| n.name == "Unsaved rectangle"));
-    assert_save_state_unchanged(&s, &before, &recent);
-    assert!(matches!(s.execute("file.save", &json!({})), Err(EngineError::Disabled(..))));
-    assert_eq!(s.ui_requests.last().unwrap().kind, "dialog.saveAs");
+    let result = s.execute("file.saveAs", &json!({"path": fig.to_string_lossy()})).unwrap();
+    assert!(read_fig(&fig, &result).nodes().any(|n| n.name == "Unsaved rectangle"));
+    assert_eq!(result["warnings"], json!([]), "nothing was left out");
+    assert_saved_to(&s, &fig);
+
+    let mut reopened = Session::empty();
+    reopened.execute("file.open", &json!({"path": fig.to_string_lossy()})).unwrap();
+    assert!(reopened.doc().unwrap().nodes().any(|n| n.name == "Unsaved rectangle"));
 }
 
 #[test]
-fn empty_document_fig_copy_keeps_clean_state() {
+fn an_empty_document_saves_as_fig() {
     let mut files = SaveFiles::new();
-    let copy = files.path("empty.fig");
+    let fig = files.path("empty.fig");
     let mut s = Session::new();
-    let before = s.ds().unwrap().clone();
-    assert!(!before.is_dirty());
-    let result = s.execute("file.saveAs", &json!({"path": copy.to_string_lossy()})).unwrap();
-    let imported = read_fig(&copy, &result);
-    assert_eq!(imported.pages.len(), 1);
-    assert_eq!(imported.node_count(), 1);
-    assert_save_state_unchanged(&s, &before, &[]);
+    let result = s.execute("file.saveAs", &json!({"path": fig.to_string_lossy()})).unwrap();
+    let written = read_fig(&fig, &result);
+    assert_eq!(written.pages.len(), 1);
+    assert_eq!(written.node_count(), 1);
+    assert_saved_to(&s, &fig);
 }
 
 #[test]
 fn fig_save_commands_accept_uppercase_extension() {
     let mut files = SaveFiles::new();
     for (index, command) in ["file.save", "file.saveAs"].into_iter().enumerate() {
-        let copy = files.path(&format!("copy-{index}.FIG"));
+        let fig = files.path(&format!("copy-{index}.FIG"));
         let mut s = Session::new();
         rect(&mut s, command);
-        let before = s.ds().unwrap().clone();
-        let result = s.execute(command, &json!({"path": copy.to_string_lossy()})).unwrap();
-        assert!(read_fig(&copy, &result).nodes().any(|n| n.name == command));
-        assert_save_state_unchanged(&s, &before, &[]);
+        let result = s.execute(command, &json!({"path": fig.to_string_lossy()})).unwrap();
+        assert!(read_fig(&fig, &result).nodes().any(|n| n.name == command));
+        assert_saved_to(&s, &fig);
     }
 }
 
 #[test]
-fn fig_copy_from_branch_exports_active_document_without_saving_main() {
+fn a_file_with_branches_is_not_saved_as_fig() {
     let mut files = SaveFiles::new();
     let native = files.path("main.neoxe");
-    let copy = files.path("branch.fig");
+    let fig = files.path("branch.fig");
     let mut s = Session::new();
     rect(&mut s, "Main rectangle");
     s.execute("file.save", &json!({"path": native.to_string_lossy()})).unwrap();
-    let saved = std::fs::read(&native).unwrap();
     s.execute("branch.create", &json!({"name": "Explore"})).unwrap();
     rect(&mut s, "Branch rectangle");
-    s.execute("file.saveVersion", &json!({"name": "Branch version"})).unwrap();
-    // Branch edits normally sync to main before commands; capture that state before exporting.
     s.execute("branch.list", &json!({})).unwrap();
-    let branch = s.ds().unwrap().clone();
-    let main = s.docs[0].clone();
     let recent = s.prefs.recent_files.clone();
-
-    let result = s.execute("file.saveAs", &json!({"path": copy.to_string_lossy()})).unwrap();
-    assert!(read_fig(&copy, &result).nodes().any(|n| n.name == "Branch rectangle"));
-    assert_save_state_unchanged(&s, &branch, &recent);
-    assert_eq!(s.docs[0].path, main.path);
-    assert_eq!(s.docs[0].is_dirty(), main.is_dirty());
-    assert!(Arc::ptr_eq(&s.docs[0].saved_doc, &main.saved_doc));
-    assert!(Arc::ptr_eq(&s.docs[0].doc, &main.doc));
-    assert_eq!(std::fs::read(&native).unwrap(), saved);
-
+    for command in ["file.save", "file.saveAs"] {
+        let err = s.execute(command, &json!({"path": fig.to_string_lossy()})).unwrap_err().to_string();
+        assert!(err.contains("branches, which a .fig file can't keep"), "{err}");
+        assert!(!fig.exists());
+        assert_eq!(s.docs[0].path.as_deref(), native.to_str());
+        assert_eq!(s.prefs.recent_files, recent);
+    }
+    // The .neoxe file keeps them.
     s.execute("file.save", &json!({})).unwrap();
     let persisted = neoxe_format::load_bytes_with_versions(&std::fs::read(&native).unwrap()).unwrap();
-    assert!(!persisted.doc.nodes().any(|n| n.name == "Branch rectangle"));
     assert!(persisted.branches[0].head.nodes().any(|n| n.name == "Branch rectangle"));
-    assert_eq!(persisted.branches[0].versions.last().unwrap().name, "Branch version");
-    assert!(!s.ds().unwrap().is_dirty());
-    assert!(!s.docs[0].is_dirty());
 }
 
 #[test]
-fn fig_copy_write_failure_keeps_save_state() {
+fn fig_write_failure_keeps_save_state() {
     let mut files = SaveFiles::new();
     let blocked = files.path("blocked.fig");
     std::fs::create_dir(&blocked).unwrap();
     let missing = files.path("missing/copy.fig");
     let mut s = Session::new();
     rect(&mut s, "Kept rectangle");
-    s.execute("file.saveVersion", &json!({"name": "Kept version"})).unwrap();
-    rect(&mut s, "Later rectangle");
-    s.execute("version.preview", &json!({"index": 0})).unwrap();
     let before = s.ds().unwrap().clone();
     for command in ["file.save", "file.saveAs"] {
         for path in [&blocked, &missing] {
@@ -289,47 +277,48 @@ fn fig_copy_write_failure_keeps_save_state() {
 }
 
 #[test]
-fn save_as_without_extension_stays_native() {
+fn save_as_without_extension_takes_fig() {
     let mut files = SaveFiles::new();
-    let requested = files.dir.join("native");
-    let native = files.path("native.neoxe");
+    let requested = files.dir.join("plain");
+    let fig = files.path("plain.fig");
     let mut s = Session::new();
-    rect(&mut s, "Native rectangle");
+    rect(&mut s, "Plain rectangle");
     let result = s.execute("file.saveAs", &json!({"path": requested.to_string_lossy()})).unwrap();
-    assert_eq!(result["path"], native.to_string_lossy().as_ref());
-    assert_eq!(s.ds().unwrap().path.as_deref(), native.to_str());
-    assert!(!s.ds().unwrap().is_dirty());
+    assert_eq!(result["path"], fig.to_string_lossy().as_ref());
     assert!(!requested.exists());
-    let loaded = neoxe_format::load_bytes(&std::fs::read(native).unwrap()).unwrap();
-    assert!(loaded.0.nodes().any(|n| n.name == "Native rectangle"));
+    assert!(read_fig(&fig, &result).nodes().any(|n| n.name == "Plain rectangle"));
+    assert_saved_to(&s, &fig);
 }
 
 #[test]
-fn fig_copy_of_version_preview_keeps_visible_version_and_save_state() {
+fn neoxe_stays_available_and_keeps_history() {
+    let mut files = SaveFiles::new();
+    let native = files.path("kept.neoxe");
+    let mut s = Session::new();
+    rect(&mut s, "A");
+    s.execute("file.saveVersion", &json!({"name": "A only"})).unwrap();
+    let result = s.execute("file.saveAs", &json!({"path": native.to_string_lossy()})).unwrap();
+    assert_ne!(result["format"], "fig");
+    let loaded = neoxe_format::load_bytes_with_versions(&std::fs::read(&native).unwrap()).unwrap();
+    assert_eq!(loaded.versions[0].name, "A only");
+}
+
+#[test]
+fn fig_save_from_version_preview_writes_current_document() {
     let mut files = SaveFiles::new();
     for (index, command) in ["file.save", "file.saveAs"].into_iter().enumerate() {
-        let native = files.path(&format!("current-{index}.neoxe"));
-        let copy = files.path(&format!("version-{index}.FIG"));
+        let fig = files.path(&format!("version-{index}.FIG"));
         let mut s = Session::new();
         rect(&mut s, "A");
         s.execute("file.saveVersion", &json!({"name": "A only"})).unwrap();
-        s.execute("file.save", &json!({"path": native.to_string_lossy()})).unwrap();
-        let saved = std::fs::read(&native).unwrap();
         rect(&mut s, "B");
         s.execute("version.preview", &json!({"index": 0})).unwrap();
-        let before = s.ds().unwrap().clone();
-        let recent = s.prefs.recent_files.clone();
-        assert!(before.preview.is_some());
-        assert!(before.is_dirty());
-
-        let result = s.execute(command, &json!({"path": copy.to_string_lossy()})).unwrap();
-        let imported = read_fig(&copy, &result);
-        assert!(imported.nodes().any(|n| n.name == "A"));
-        assert!(!imported.nodes().any(|n| n.name == "B"), "the copy must export the version shown");
-        assert_save_state_unchanged(&s, &before, &recent);
-        assert_eq!(std::fs::read(&native).unwrap(), saved);
-        s.execute("version.exitPreview", &json!({})).unwrap();
-        assert!(s.doc().unwrap().nodes().any(|n| n.name == "B"));
+        let result = s.execute(command, &json!({"path": fig.to_string_lossy()})).unwrap();
+        assert!(s.ds().unwrap().preview.is_none());
+        let written = read_fig(&fig, &result);
+        assert!(written.nodes().any(|n| n.name == "A"));
+        assert!(written.nodes().any(|n| n.name == "B"), "a save writes the document, not the version shown");
+        assert_saved_to(&s, &fig);
     }
 }
 
@@ -380,41 +369,67 @@ fn native_save_from_version_preview_writes_current_document() {
 }
 
 #[test]
-fn implicit_save_protects_legacy_fig_destination() {
+fn an_opened_fig_file_asks_before_it_is_saved_over() {
     let mut files = SaveFiles::new();
-    for (index, command) in ["file.save", "file.saveAs"].into_iter().enumerate() {
-        let legacy = files.path(&format!("legacy-{index}.FIG"));
-        let native = files.path(&format!("corrected-{index}.neoxe"));
-        let mut s = Session::new();
-        rect(&mut s, "A");
-        s.execute("file.saveVersion", &json!({"name": "A only"})).unwrap();
-        // Earlier builds could write native data under .fig; keep those bytes safe on plain Save.
-        let sentinel = crate::cmd::file::file_bytes(s.ds().unwrap()).unwrap();
-        std::fs::write(&legacy, &sentinel).unwrap();
-        s.ds_mut().unwrap().path = Some(legacy.to_string_lossy().into_owned());
-        s.ds_mut().unwrap().mark_saved();
-        rect(&mut s, "B");
-        s.execute("version.preview", &json!({"index": 0})).unwrap();
-        let before = s.ds().unwrap().clone();
-        let recent = s.prefs.recent_files.clone();
+    let fig = files.path("from figma.fig");
+    let mut source = Session::new();
+    rect(&mut source, "Original");
+    source.execute("file.saveAs", &json!({"path": fig.to_string_lossy()})).unwrap();
+    let original = std::fs::read(&fig).unwrap();
 
-        assert!(matches!(s.execute("file.save", &json!({})), Err(EngineError::Disabled(..))));
-        assert_eq!(s.ui_requests.last().unwrap().kind, "dialog.saveAs");
-        assert_save_state_unchanged(&s, &before, &recent);
-        assert_eq!(std::fs::read(&legacy).unwrap(), sentinel);
+    // Opening a .fig file imports it: the first Save asks where, so a file from elsewhere isn't
+    // replaced without the person choosing it.
+    let mut s = Session::empty();
+    s.execute("file.open", &json!({"path": fig.to_string_lossy()})).unwrap();
+    assert_eq!(s.ds().unwrap().path, None);
+    assert_eq!(s.ds().unwrap().doc.name, "from figma");
+    rect(&mut s, "Added here");
+    assert!(matches!(s.execute("file.save", &json!({})), Err(EngineError::Disabled(..))));
+    assert_eq!(s.ui_requests.last().unwrap().kind, "dialog.saveAs");
+    assert_eq!(std::fs::read(&fig).unwrap(), original);
 
-        s.execute(command, &json!({"path": native.to_string_lossy()})).unwrap();
-        assert!(s.ds().unwrap().preview.is_none());
-        assert!(!s.ds().unwrap().is_dirty());
-        assert_eq!(s.ds().unwrap().path.as_deref(), native.to_str());
-        let loaded = neoxe_format::load_bytes_with_versions(&std::fs::read(&native).unwrap()).unwrap();
-        assert!(loaded.doc.nodes().any(|n| n.name == "A"));
-        assert!(loaded.doc.nodes().any(|n| n.name == "B"));
-        assert_eq!(loaded.versions[0].name, "A only");
-        rect(&mut s, "C");
-        s.execute("file.save", &json!({})).unwrap();
-        let loaded = neoxe_format::load_bytes(&std::fs::read(&native).unwrap()).unwrap();
-        assert!(loaded.0.nodes().any(|n| n.name == "C"));
-        assert_eq!(std::fs::read(&legacy).unwrap(), sentinel);
+    // Choosing the same file saves it as .fig, and later Saves go there.
+    let result = s.execute("file.saveAs", &json!({"path": fig.to_string_lossy()})).unwrap();
+    let written = read_fig(&fig, &result);
+    assert!(written.nodes().any(|n| n.name == "Original"));
+    assert!(written.nodes().any(|n| n.name == "Added here"));
+    assert_saved_to(&s, &fig);
+}
+
+#[test]
+fn auto_save_of_a_fig_file_writes_fig() {
+    let mut files = SaveFiles::new();
+    let fig = files.path("auto.fig");
+    let mut s = Session::new();
+    s.execute("file.saveAs", &json!({"path": fig.to_string_lossy()})).unwrap();
+    rect(&mut s, "Auto-saved");
+    let snapshot = crate::cmd::file::FileSnapshot::of(s.ds().unwrap());
+    let bytes = snapshot.encode().unwrap();
+    assert!(snapshot.save(&mut s, &bytes).unwrap());
+    let written = std::fs::read(&fig).unwrap();
+    assert!(neoxe_format::load_bytes(&written).is_err(), "auto-save must not write native data under .fig");
+    assert!(neoxe_format::fig::import(&written, "auto").unwrap().0.nodes().any(|n| n.name == "Auto-saved"));
+    assert!(!s.ds().unwrap().is_dirty());
+}
+
+#[test]
+fn a_file_with_more_layers_than_fig_holds_is_not_saved_as_fig() {
+    let mut files = SaveFiles::new();
+    let fig = files.path("huge.fig");
+    let native = files.path("huge.neoxe");
+    let mut s = Session::new();
+    {
+        let doc = s.doc_mut().unwrap();
+        let page = doc.first_page().unwrap();
+        for i in 0..=neoxe_format::rest::MAX_NODES {
+            doc.create(page, neoxe_doc::NodeKind::Rectangle, "r", (i % 1000) as f64, (i / 1000) as f64, 1.0, 1.0).unwrap();
+        }
     }
+    let err = s.execute("file.saveAs", &json!({"path": fig.to_string_lossy()})).unwrap_err().to_string();
+    assert!(err.contains("more layers than a .fig file can hold"), "{err}");
+    assert!(!fig.exists());
+    assert_eq!(s.ds().unwrap().path, None);
+    // `.neoxe` keeps every layer.
+    s.execute("file.saveAs", &json!({"path": native.to_string_lossy()})).unwrap();
+    assert!(!s.ds().unwrap().is_dirty());
 }

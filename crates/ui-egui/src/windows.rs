@@ -666,9 +666,8 @@ pub(crate) fn confirm_close_tab(app: &mut FigApp, ctx: &Context) {
             app.ui.close_tab = None;
             // Saving acts on the file shown.
             app.session.active = i;
-            let native = app.session.docs.get(i).and_then(|d| d.path.as_deref()).is_some_and(|p| {
-                !std::path::Path::new(p).extension().and_then(std::ffi::OsStr::to_str).is_some_and(|e| e.eq_ignore_ascii_case("fig"))
-            });
+            // A file with a path is saved to it (`.fig` or `.neoxe`); one without asks where.
+            let native = app.session.docs.get(i).is_some_and(|d| d.path.is_some());
             if !native {
                 app.ui.close_tab = Some(TabClose::AfterSaveAs(uid));
                 app.save_as_dialog();
@@ -719,10 +718,7 @@ fn save_then_close(app: &mut FigApp, ctx: &Context) {
     for uid in files {
         let Some(i) = app.session.docs.iter().position(|d| d.uid == uid) else { continue };
         app.session.active = i;
-        let native =
-            app.session.docs.get(i).and_then(|d| d.path.as_deref()).is_some_and(|p| {
-                !std::path::Path::new(p).extension().and_then(std::ffi::OsStr::to_str).is_some_and(|e| e.eq_ignore_ascii_case("fig"))
-            });
+        let native = app.session.docs.get(i).is_some_and(|d| d.path.is_some());
         if !native {
             app.ui.close_after_save_as = Some(uid);
             app.save_as_dialog();

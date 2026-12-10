@@ -569,8 +569,8 @@ fn clipboard_text(read: Result<String, arboard::Error>) -> Result<Option<String>
 
 /// Native Save as filters; other callers keep their existing combined filter.
 fn save_filters<'a>(exts: &'a [&'a str]) -> Vec<(&'static str, &'a [&'a str])> {
-    if exts == [neoxe_format::DOC_EXT, "fig"] {
-        vec![("NeoXe (.neoxe)", &exts[..1]), (neoxe_ui_egui::i18n::tr(".fig (experimental)"), &exts[1..])]
+    if exts == ["fig", neoxe_format::DOC_EXT] {
+        vec![(neoxe_ui_egui::i18n::tr(".fig (experimental)"), &exts[..1]), ("NeoXe (.neoxe)", &exts[1..])]
     } else {
         vec![("File", exts)]
     }
@@ -829,17 +829,17 @@ mod save_filter_tests {
     use super::save_filters;
 
     #[test]
-    fn native_and_fig_save_filters_are_separate_with_native_first() {
-        let extensions = [neoxe_format::DOC_EXT, "fig"];
+    fn fig_and_native_save_filters_are_separate_with_fig_first() {
+        let extensions = ["fig", neoxe_format::DOC_EXT];
         assert_eq!(
             save_filters(&extensions),
-            vec![("NeoXe (.neoxe)", &extensions[..1]), (neoxe_ui_egui::i18n::tr(".fig (experimental)"), &extensions[1..])]
+            vec![(neoxe_ui_egui::i18n::tr(".fig (experimental)"), &extensions[..1]), ("NeoXe (.neoxe)", &extensions[1..])]
         );
     }
 
     #[test]
     fn other_save_filters_keep_one_combined_group() {
-        for extensions in [&["neoxe"][..], &["fig", "neoxe"][..], &["png"][..], &["png", "jpg", "webp"][..], &[][..]] {
+        for extensions in [&["neoxe"][..], &["neoxe", "fig"][..], &["png"][..], &["png", "jpg", "webp"][..], &[][..]] {
             assert_eq!(save_filters(extensions), vec![("File", extensions)]);
         }
     }

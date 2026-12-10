@@ -75,7 +75,7 @@ use std::collections::BTreeMap;
 
 use neoxe_doc::{Document, FileKind};
 
-pub use export::{SCHEMA as EXPORT_SCHEMA, export, pack_canvas};
+pub use export::{SCHEMA as EXPORT_SCHEMA, TOO_MANY_LAYERS, export, pack_canvas};
 
 use crate::FormatError;
 #[cfg(test)]

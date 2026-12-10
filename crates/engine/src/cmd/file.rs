@@ -106,14 +106,14 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "file.save",
             "Save",
-            "{path?, overwrite? (replace what another app wrote to the file since it was opened or saved: without it that save is refused)} (programmatic saves need a path the first time); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
+            "{path?, overwrite? (replace what another app wrote to the file since it was opened or saved: without it that save is refused)} (programmatic saves need a path the first time); writes .fig (experimental, with `warnings` saying what it left out; refused for a file with branches) or .neoxe by the path's extension",
             false,
             save
         ),
         spec!(
             "file.saveAs",
             "Save as",
-            "{path | data: true (no path: returns the file as base64 `data` with its `name`, for a download)} (no extension adds .neoxe); a .fig path writes an experimental export copy of the shown document with `warnings`, keeping the native path, unsaved changes and version preview",
+            "{path | data: true (no path: returns the file as base64 `data` with its `name`, for a download)} (no extension adds .fig, the default); writes .fig (experimental, with `warnings` saying what it left out; refused for a file with branches) or .neoxe (keeps version history and branches) by the path's extension; the file becomes the document's",
             false,
             save_as
         ),

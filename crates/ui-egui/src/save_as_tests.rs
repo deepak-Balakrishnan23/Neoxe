@@ -1,4 +1,4 @@
-//! Native Save as accepts both file formats; .fig copies preserve native save state.
+//! Save as offers both file formats, `.fig` first (the default); either becomes the document's file.
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -76,10 +76,9 @@ fn expected_picker() -> Vec<(String, String, Vec<String>)> {
     picker_named("Prototype")
 }
 
-/// The Save as picker suggesting `name` with the native extension; the legacy `.neoxe` stays
-/// in the filter so a file can still be written under the name an older build opens.
+/// The Save as picker suggesting `name` as `.fig`, with `.neoxe` offered too.
 fn picker_named(name: &str) -> Vec<(String, String, Vec<String>)> {
-    vec![("Save as".into(), format!("{name}.neoxe"), vec!["neoxe".into(), "fig".into()])]
+    vec![("Save as".into(), format!("{name}.fig"), vec!["fig".into(), "neoxe".into()])]
 }
 
 #[test]
@@ -115,10 +114,10 @@ fn a_pathless_engine_request_uses_the_same_platform_picker() {
 }
 
 #[test]
-fn native_paths_and_an_extensionless_default_save_native_files_and_show_the_written_name() {
+fn extensionless_fig_and_neoxe_paths_save_and_show_the_written_name() {
     let temp = Temp::new();
     for (chosen, written) in
-        [("native", "native.neoxe"), ("saved.neoxe", "saved.neoxe"), ("upper.NEOXE", "upper.NEOXE"), ("legacy.neoxe", "legacy.neoxe")]
+        [("plain", "plain.fig"), ("saved.fig", "saved.fig"), ("saved.neoxe", "saved.neoxe"), ("upper.NEOXE", "upper.NEOXE")]
     {
         let (mut app, picks) = app(Some(temp.path(chosen)));
         app.save_as_dialog();
@@ -138,42 +137,44 @@ fn native_paths_and_an_extensionless_default_save_native_files_and_show_the_writ
 }
 
 #[test]
-fn returned_fig_paths_export_real_copies_without_changing_native_save_state() {
+fn a_fig_path_becomes_the_documents_file() {
     let temp = Temp::new();
     for name in ["copy.fig", "upper.FIG"] {
         let path = temp.path(name);
         let (mut app, picks) = app(Some(path.clone()));
-        let native = temp.path("working.neoxe").to_string_lossy().into_owned();
-        app.session.ds_mut().unwrap().path = Some(native.clone());
-        let before = app.session.doc().unwrap().clone();
+        app.session.ds_mut().unwrap().path = Some(temp.path("working.neoxe").to_string_lossy().into_owned());
+        let count = app.session.doc().unwrap().nodes().count();
         app.save_as_dialog();
         app.poll_dialog(&egui::Context::default());
         assert_eq!(*picks.lock().unwrap(), expected_picker());
         assert!(path.is_file());
-        assert_eq!(app.session.doc().unwrap(), &before);
-        assert_eq!(app.session.ds().unwrap().path.as_deref(), Some(native.as_str()));
-        assert!(app.session.ds().unwrap().is_dirty());
-        assert_eq!(toast(&app), format!("Exported {name}"));
+        assert_eq!(app.session.ds().unwrap().path.as_deref(), path.to_str());
+        assert!(!app.session.ds().unwrap().is_dirty());
+        assert_eq!(toast(&app), format!("Saved {name}"));
         let mut reopened = Session::empty();
         reopened.execute("file.open", &json!({"path": path})).unwrap();
-        assert_eq!(reopened.doc().unwrap().nodes().count(), before.nodes().count());
+        assert_eq!(reopened.doc().unwrap().nodes().count(), count);
     }
 }
 
 #[test]
-fn a_fig_copy_reports_actual_engine_warnings_and_keeps_the_original_content() {
+fn a_fig_save_says_how_much_it_left_out() {
     let temp = Temp::new();
-    let (mut app, _) = app(Some(temp.path("comments.fig")));
+    let path = temp.path("comments.fig");
+    let (mut app, _) = app(Some(path.clone()));
     app.run("comment.add", json!({"x": 10, "y": 20, "text": "Synthetic comment"})).unwrap();
-    let before = app.session.doc().unwrap().clone();
     app.save_as_dialog();
     app.poll_dialog(&egui::Context::default());
-    assert!(temp.path("comments.fig").is_file());
-    assert_eq!(toast(&app), "Exported comments.fig; 1 kind of content was left out");
-    assert_eq!(app.session.doc().unwrap(), &before);
-    assert_eq!(app.session.doc().unwrap().comments.len(), 1);
-    assert!(app.session.ds().unwrap().path.is_none());
-    assert!(app.session.ds().unwrap().is_dirty());
+    assert!(path.is_file());
+    assert_eq!(toast(&app), "Saved comments.fig; 1 kind of content was left out");
+    assert_eq!(app.session.doc().unwrap().comments.len(), 1, "the comment stays in the open document");
+    assert_eq!(app.session.ds().unwrap().path.as_deref(), path.to_str());
+    assert!(!app.session.ds().unwrap().is_dirty());
+    // Save goes back to the same file and says so again.
+    app.run("shape.rectangle", json!({"width": 10, "height": 20})).unwrap();
+    app.save();
+    assert_eq!(toast(&app), "Saved; 1 kind of content was left out");
+    assert!(!app.session.ds().unwrap().is_dirty());
 }
 
 #[test]
@@ -213,7 +214,7 @@ fn unsupported_extensions_are_rejected_without_overwriting_the_chosen_file() {
 #[test]
 fn adding_the_default_extension_never_overwrites_another_existing_path_without_confirmation() {
     let temp = Temp::new();
-    let path = temp.path("existing.neoxe");
+    let path = temp.path("existing.fig");
     std::fs::write(&path, b"existing document").unwrap();
     let (mut app, _) = app(Some(temp.path("existing")));
     app.save_as_dialog();
@@ -222,16 +223,16 @@ fn adding_the_default_extension_never_overwrites_another_existing_path_without_c
     assert!(!temp.path("existing").exists());
     assert!(app.session.ds().unwrap().path.is_none());
     assert!(app.session.ds().unwrap().is_dirty());
-    assert_eq!(toast(&app), "A .neoxe file with this name already exists. Choose its full name to confirm replacement.");
+    assert_eq!(toast(&app), "A .fig file with this name already exists. Choose its full name to confirm replacement.");
 }
 
 #[test]
-fn fig_save_results_report_the_actual_name_and_plural_warning_count_without_marking_native_state_saved() {
+fn fig_save_results_report_the_actual_name_and_plural_warning_count() {
     let (mut app, _) = app(None);
     let before = app.session.doc().unwrap().clone();
     app.session.ds_mut().unwrap().path = Some("working.neoxe".into());
     file_saved(&mut app, &json!({"format": "fig", "path": "written.fig", "warnings": ["synthetic warning", "another synthetic warning"]}));
-    assert_eq!(toast(&app), "Exported written.fig; 2 kinds of content were left out");
+    assert_eq!(toast(&app), "Saved written.fig; 2 kinds of content were left out");
     assert_eq!(app.session.doc().unwrap(), &before);
     assert_eq!(app.session.ds().unwrap().path.as_deref(), Some("working.neoxe"));
     assert!(app.session.ds().unwrap().is_dirty());
@@ -263,41 +264,20 @@ fn save_with_a_native_path_keeps_using_it_without_a_dialog() {
 }
 
 #[test]
-fn saving_legacy_fig_paths_keeps_the_success_toast_and_original_source_bytes() {
-    for legacy_name in ["legacy.fig", "legacy.FIG"] {
-        for destination in ["corrected.neoxe", "copy.fig"] {
-            let temp = Temp::new();
-            let target = temp.path(destination);
-            let legacy = temp.path(legacy_name);
-            let (mut app, picks) = app(Some(target.clone()));
-            let original = temp.path("original.neoxe");
-            app.run("file.saveAs", json!({"path": original})).unwrap();
-            std::fs::rename(&original, &legacy).unwrap();
-            let legacy_path = legacy.to_string_lossy().into_owned();
-            app.session.ds_mut().unwrap().path = Some(legacy_path.clone());
-            app.run("shape.rectangle", json!({"width": 10, "height": 20})).unwrap();
-            let before = app.session.doc().unwrap().clone();
-            let legacy_bytes = std::fs::read(&legacy).unwrap();
-            app.save();
-            app.poll_dialog(&egui::Context::default());
-            assert_eq!(*picks.lock().unwrap(), picker_named("original"), "named after the file it was saved as first");
-            assert_eq!(std::fs::read(&legacy).unwrap(), legacy_bytes);
-            assert!(target.is_file());
-            assert!(app.ui.last_error.is_none());
-            if destination == "corrected.neoxe" {
-                let mut renamed = before.clone();
-                renamed.name = "corrected".into();
-                assert_eq!(app.session.doc().unwrap(), &renamed, "saved to another file: named after it");
-                assert_eq!(toast(&app), "Saved corrected.neoxe");
-                assert_eq!(app.session.ds().unwrap().path.as_deref(), target.to_str());
-                assert!(!app.session.ds().unwrap().is_dirty());
-            } else {
-                assert_eq!(app.session.doc().unwrap(), &before, "an export leaves the document alone");
-                assert_eq!(toast(&app), "Exported copy.fig");
-                assert_eq!(app.session.ds().unwrap().path.as_deref(), Some(legacy_path.as_str()));
-                assert!(app.session.ds().unwrap().is_dirty());
-            }
-        }
+fn save_with_a_fig_path_keeps_using_it_without_a_dialog() {
+    let temp = Temp::new();
+    for name in ["working.fig", "working.FIG"] {
+        let (mut app, picks) = app(None);
+        let path = temp.path(name);
+        app.run("file.saveAs", json!({"path": path})).unwrap();
+        app.run("shape.rectangle", json!({"width": 10, "height": 20})).unwrap();
+        app.save();
+        assert!(picks.lock().unwrap().is_empty());
+        assert_eq!(app.session.ds().unwrap().path.as_deref(), path.to_str());
+        assert!(!app.session.ds().unwrap().is_dirty());
+        assert_eq!(toast(&app), "Saved");
+        let written = std::fs::read(&path).unwrap();
+        assert!(neoxe_format::load_bytes(&written).is_err(), "a .fig path holds a .fig file");
     }
 }
 

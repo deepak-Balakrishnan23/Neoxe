@@ -13,7 +13,7 @@ impl<'d> Exporter<'d> {
         while let Some(id) = stack.pop() {
             let Some(n) = doc.node(id) else { continue };
             if self.ids.len() >= MAX_NODES {
-                self.warn("the document has more layers than a .fig file is read with; the rest were left out");
+                self.warn(super::TOO_MANY_LAYERS);
                 break;
             }
             let local = u32::try_from(self.ids.len() + 1).unwrap_or(u32::MAX);

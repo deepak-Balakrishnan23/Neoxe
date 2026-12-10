@@ -12,11 +12,11 @@ impl FigApp {
             return;
         }
         let Ok(name) = self.session.doc().map(|d| d.name.clone()) else { return };
-        // A Save As with no extension typed takes `.neoxe`.
-        let filter = [neoxe_format::DOC_EXT, "fig"];
-        self.pick_save(i18n::tr("Save as"), &format!("{name}.{}", neoxe_format::DOC_EXT), &filter, |app, mut p| {
+        // `.fig` is the default format: a Save As with no extension typed takes it.
+        let filter = ["fig", neoxe_format::DOC_EXT];
+        self.pick_save(i18n::tr("Save as"), &format!("{name}.fig"), &filter, |app, mut p| {
             if p.extension().is_none_or(OsStr::is_empty) {
-                if !p.set_extension(neoxe_format::DOC_EXT) {
+                if !p.set_extension("fig") {
                     app.toast(i18n::tr("Use the .neoxe or .fig extension."));
                     return;
                 }
@@ -24,7 +24,7 @@ impl FigApp {
                 match p.try_exists() {
                     Ok(false) => {}
                     Ok(true) => {
-                        app.toast(i18n::tr("A .neoxe file with this name already exists. Choose its full name to confirm replacement."));
+                        app.toast(i18n::tr("A .fig file with this name already exists. Choose its full name to confirm replacement."));
                         return;
                     }
                     Err(e) => {
@@ -102,7 +102,11 @@ impl FigApp {
 
     /// Says a save is done, and that the file's font record may be incomplete when the save warns so.
     pub(crate) fn toast_saved(&mut self, result: &Value) {
-        if result["warnings"].as_array().is_some_and(|w| !w.is_empty()) {
+        let warnings = result["warnings"].as_array().map_or(0, Vec::len);
+        if result["format"] == "fig" && warnings > 0 {
+            // A `.fig` file says how much it left out (the Save as result names each kind).
+            self.toast(i18n::trn("Saved; {n} kinds of content were left out", warnings, &[]));
+        } else if warnings > 0 {
             self.toast(i18n::tr(
                 "Saved. Some fonts may be missing from the file's font record: text is bound to font variables in too many mode combinations.",
             ));
@@ -114,14 +118,9 @@ impl FigApp {
     pub fn save(&mut self) {
         // A branch tab saves its main file.
         let tab = neoxe_engine::branches::file_tab(&self.session);
-        // A path ending in .fig is never saved over silently: a .fig destination is an export copy.
-        let native_path = self
-            .session
-            .docs
-            .get(tab)
-            .and_then(|d| d.path.as_deref())
-            .is_some_and(|path| !Path::new(path).extension().and_then(OsStr::to_str).is_some_and(|e| e.eq_ignore_ascii_case("fig")));
-        if native_path {
+        // A file with a path is saved to it, as `.fig` or `.neoxe` by its extension.
+        let has_path = self.session.docs.get(tab).is_some_and(|d| d.path.is_some());
+        if has_path {
             if let Some(r) = self.run("file.save", json!({})) {
                 self.toast_saved(&r);
             }
@@ -392,7 +391,7 @@ impl FigApp {
     }
 }
 
-/// A NeoXe document file name, under either extension (a `.fig` is an export copy).
+/// A `.neoxe` document file name: what a host-opened document is saved back as.
 fn is_document_file(name: &str) -> bool {
     Path::new(name).extension().and_then(OsStr::to_str).is_some_and(neoxe_format::is_doc_ext)
 }

@@ -1,4 +1,3 @@
-use super::export::export_fig;
 use super::load::{ext, file_stem, write};
 use super::open::remember;
 use super::*;
@@ -76,16 +75,46 @@ impl FileSnapshot {
         }
     }
 
-    /// The file's bytes: content, thumbnail and version history.
+    /// The file's bytes: content, thumbnail and version history; a `.fig` file's when the
+    /// document's path ends in `.fig`.
     pub fn encode(&self) -> Result<Vec<u8>> {
         self.encode_at(self.path.as_deref())
     }
 
     /// [`encode`](Self::encode) for the file at `path`: library links also say where their
-    /// files are from its folder.
+    /// files are from its folder, and a `.fig` path takes a `.fig` file.
     fn encode_at(&self, path: Option<&str>) -> Result<Vec<u8>> {
+        if let Some(path) = path.filter(|p| is_fig(p)) {
+            return self.encode_fig(path).map(|(bytes, _)| bytes);
+        }
         let (doc, thumb) = self.prepared(path);
         neoxe_format::save_bytes_with_history(&doc, thumb.as_deref(), &self.versions, &self.branches).map_err(|e| EngineError::Other(e.to_string()))
+    }
+
+    /// The `.fig` file for `path`, with what it left out: the writer's warnings, and the version
+    /// history, which only a `.neoxe` file keeps. A file with branches, or with more layers than a
+    /// `.fig` file holds, is refused: that content would be lost while the file reads as saved.
+    fn encode_fig(&self, path: &str) -> Result<(Vec<u8>, Vec<String>)> {
+        if !self.branches.is_empty() {
+            return Err(EngineError::Other(format!(
+                "{} has branches, which a .fig file can't keep: save it as .neoxe to keep them",
+                self.doc.name
+            )));
+        }
+        let (doc, thumb) = self.prepared(Some(path));
+        let (bytes, mut warnings) = neoxe_format::fig::export(&doc, thumb.as_deref()).map_err(|e| EngineError::Other(e.to_string()))?;
+        // A save that would leave layers out is refused rather than reported: those layers would
+        // be gone once the file is closed.
+        if warnings.iter().any(|w| w == neoxe_format::fig::TOO_MANY_LAYERS) {
+            return Err(EngineError::Other(format!(
+                "{} has more layers than a .fig file can hold: save it as .neoxe to keep them all",
+                self.doc.name
+            )));
+        }
+        if !self.versions.is_empty() {
+            warnings.push("version history was left out: only a .neoxe file keeps it".into());
+        }
+        Ok((bytes, warnings))
     }
 
     /// The document as written to the file at `path` (it opens on its opening page, library links
@@ -202,12 +231,18 @@ pub(super) fn color_profile(s: &mut Session, p: &Value) -> Result<Value> {
     Ok(json!({"profile": profile.id(), "changed": changed}))
 }
 
-/// Native saves act on the current document; a `.fig` copy exports the version shown, and a
-/// pending Save As choice must leave it shown until its destination is known.
+/// Saves act on the current document; a pending Save As choice must leave the version shown until
+/// its destination is known.
 pub(crate) fn save_ends_preview(s: &Session, cmd: &str, p: &Value) -> bool {
     let path =
         string(p, "path").or_else(|| if cmd == "file.save" { s.docs.get(crate::branches::file_tab(s)).and_then(|ds| ds.path.clone()) } else { None });
-    path.is_some_and(|path| ext(&path) != "fig") || (cmd == "file.saveAs" && wants_data(p))
+    path.is_some() || (cmd == "file.saveAs" && wants_data(p))
+}
+
+/// Whether `path` names a `.fig` file, which a save writes as `.fig` (the default format) rather
+/// than as a `.neoxe` archive.
+pub(crate) fn is_fig(path: &str) -> bool {
+    ext(path) == "fig"
 }
 
 /// `file.saveAs` asked for the file's bytes instead of a path to write (the browser's download).
@@ -215,19 +250,17 @@ fn wants_data(p: &Value) -> bool {
     p.get("data").and_then(Value::as_bool) == Some(true)
 }
 
-/// Save the file of the active tab (the main file for a branch tab, with its branches), or export
-/// the active document as an experimental `.fig` copy without changing its native save state.
-/// Without a path the file comes back as base64 `data` for the caller to deliver (#969). Saved
-/// to another file, the document takes that file's name, as its tab does.
+/// Save the file of the active tab (the main file for a branch tab, with its branches), as `.fig`
+/// or `.neoxe` by the path's extension. Without a path the file comes back as base64 `data` for
+/// the caller to deliver (#969). Saved to another file, the document takes that file's name, as
+/// its tab does.
 fn save_to(s: &mut Session, path: Option<String>, overwrite: bool) -> Result<Value> {
-    if let Some(path) = path.as_deref().filter(|p| ext(p) == "fig") {
-        return export_fig(s, &json!({"path": path}));
-    }
     let i = crate::branches::file_tab(s);
     let Some(path) = path else {
-        // A download writes over no file.
+        // A download writes over no file; it is a `.neoxe` file, whatever the tab's path.
         let ds = s.docs.get(i).ok_or(EngineError::NoDocument)?;
-        let bytes = FileSnapshot::of(ds).encode()?;
+        let snapshot = FileSnapshot::of(ds);
+        let bytes = snapshot.encode_at(snapshot.path.as_deref().filter(|p| !is_fig(p)))?;
         // The download can still be refused: the caller marks the file saved once it was delivered.
         let name = format!("{}.neoxe", ds.doc.name);
         let out = json!({"name": name, "bytes": bytes.len(), "data": base64::engine::general_purpose::STANDARD.encode(&bytes)});
@@ -303,19 +336,21 @@ pub struct PreparedNativeSave {
 pub struct CompletedNativeSave {
     prepared: PreparedNativeSave,
     bytes: usize,
+    /// For a `.fig` file, what it left out (an empty list when nothing).
+    fig_warnings: Option<Vec<String>>,
 }
 
 #[cfg(not(target_arch = "wasm32"))]
 impl PreparedNativeSave {
     /// `file.save` with `p`, prepared as [`Session::execute`] would start it, for writing on
-    /// another thread. `None` when the command must run itself: a `.fig` copy, a file with no path
-    /// yet, or a version shown in place of the document.
+    /// another thread. `None` when the command must run itself: a file with no path yet, or a
+    /// version shown in place of the document.
     pub fn prepare(s: &mut Session, p: &Value) -> Result<Option<Self>> {
         crate::cmd::refuse_unknown_params("file.save", p)?;
         crate::branches::sync(s);
         let i = crate::branches::file_tab(s);
         let ds = s.docs.get(i).ok_or(EngineError::NoDocument)?;
-        let Some(path) = string(p, "path").or_else(|| ds.path.clone()).filter(|path| ds.preview.is_none() && ext(path) != "fig") else {
+        let Some(path) = string(p, "path").or_else(|| ds.path.clone()).filter(|_| ds.preview.is_none()) else {
             return Ok(None);
         };
         let overwrite = p.get("overwrite").and_then(Value::as_bool) == Some(true);
@@ -340,6 +375,22 @@ impl PreparedNativeSave {
 
     /// Render the thumbnail and write the file atomically (any thread).
     pub fn write(self) -> Result<CompletedNativeSave> {
+        if is_fig(&self.path) {
+            let (bytes, warnings) = self.snapshot.encode_fig(&self.path)?;
+            {
+                // Held through the write: a revert or close waits for it, or shuts the gate first.
+                let open = self.gate.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                if !*open {
+                    return Err(EngineError::Other(format!(
+                        "{} wasn't saved: it was reverted or closed while it was being written",
+                        file_stem(&self.path)
+                    )));
+                }
+                refuse_overwriting_changes(self.on_disk.as_ref(), &self.path)?;
+                write(&self.path, &bytes)?;
+            }
+            return Ok(CompletedNativeSave { prepared: self, bytes: bytes.len(), fig_warnings: Some(warnings) });
+        }
         let (doc_to_save, thumb) = self.snapshot.prepared(Some(&self.path));
         let written = crate::file_access::save_native_file(
             &self.path,
@@ -361,7 +412,7 @@ impl PreparedNativeSave {
                 Ok(open)
             },
         )?;
-        Ok(CompletedNativeSave { prepared: self, bytes: usize::try_from(written).unwrap_or(usize::MAX) })
+        Ok(CompletedNativeSave { prepared: self, bytes: usize::try_from(written).unwrap_or(usize::MAX), fig_warnings: None })
     }
 }
 
@@ -370,7 +421,7 @@ impl CompletedNativeSave {
     /// The tab is saved as of the snapshot; edits made while the file was written stay unsaved.
     /// Nothing changes when the tab was closed, saved, reverted or given another path since.
     pub fn commit(self, s: &mut Session) -> Value {
-        let Self { prepared: PreparedNativeSave { mut snapshot, path, before, .. }, bytes } = self;
+        let Self { prepared: PreparedNativeSave { mut snapshot, path, before, .. }, bytes, fig_warnings } = self;
         if let Some(ds) = snapshot.tab(s) {
             if snapshot.path.as_deref() != Some(path.as_str()) {
                 if Arc::ptr_eq(&ds.doc, &before) {
@@ -384,7 +435,12 @@ impl CompletedNativeSave {
             }
             ds.note_on_disk();
         }
-        let out = with_font_warning(&snapshot.doc, json!({"path": path, "bytes": bytes}));
+        let mut out = with_font_warning(&snapshot.doc, json!({"path": path, "bytes": bytes}));
+        if let Some(warnings) = fig_warnings {
+            // A `.fig` file says what it left out, as the export did.
+            out["format"] = json!("fig");
+            out["warnings"] = json!(warnings);
+        }
         snapshot.saved_as_of(s);
         remember(s, &path);
         out
@@ -427,8 +483,8 @@ fn check_destination(s: &Session, i: usize, path: &str, overwrite: bool) -> Resu
     Ok(())
 }
 
-/// Save to an explicit or current native path, retaining the explicit overwrite opt-in and
-/// requesting Save as when no usable native path exists.
+/// Save to an explicit or the current path (`.fig` or `.neoxe`), retaining the explicit overwrite
+/// opt-in and requesting Save as when the file has no path yet.
 pub(super) fn save(s: &mut Session, p: &Value) -> Result<Value> {
     let overwrite = p.get("overwrite").and_then(Value::as_bool) == Some(true);
     if let Some(path) = string(p, "path") {
@@ -436,11 +492,6 @@ pub(super) fn save(s: &mut Session, p: &Value) -> Result<Value> {
     }
     let ds = s.docs.get(crate::branches::file_tab(s)).ok_or(EngineError::NoDocument)?;
     match ds.path.clone() {
-        // Earlier builds wrote native data under a .fig name: never overwrite that file with an export.
-        Some(path) if ext(&path) == "fig" => {
-            s.request_ui("dialog.saveAs", json!({}));
-            Err(EngineError::Disabled("file.save".into(), "the saved path ends in .fig: choose Save as or pass `path`".into()))
-        }
         Some(path) => save_to(s, Some(path), overwrite),
         None => {
             s.request_ui("dialog.saveAs", json!({}));
@@ -452,8 +503,9 @@ pub(super) fn save(s: &mut Session, p: &Value) -> Result<Value> {
 pub(super) fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
     match string(p, "path") {
         Some(mut path) => {
+            // `.fig` is the default format.
             if ext(&path).is_empty() {
-                path.push_str(".neoxe");
+                path.push_str(".fig");
             }
             save_to(s, Some(path), false)
         }
