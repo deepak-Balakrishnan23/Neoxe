@@ -23,14 +23,14 @@ impl Drop for Folder {
 }
 
 fn folder(name: &str) -> Folder {
-    let dir = std::env::temp_dir().join(format!("figcraft-reopen-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-reopen-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     Folder(dir)
 }
 
 fn saved(s: &mut Session, dir: &Path, name: &str) -> String {
-    let path = dir.join(format!("{name}.figcraft")).to_string_lossy().into_owned();
+    let path = dir.join(format!("{name}.neoxe")).to_string_lossy().into_owned();
     s.execute("file.new", &json!({"name": name})).unwrap();
     s.execute("file.save", &json!({"path": path})).unwrap();
     path

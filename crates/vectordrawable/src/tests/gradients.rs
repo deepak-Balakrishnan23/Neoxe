@@ -43,7 +43,7 @@ fn vd_t(out: &GradOut, p: Point) -> Option<(f64, &Grad)> {
 }
 
 /// NeoXe's own parameter at `p` for a gradient with frame `f` (viewport ← unit).
-fn figcraft_t(kind: GradientKind, f: Affine, p: Point) -> f64 {
+fn neoxe_t(kind: GradientKind, f: Affine, p: Point) -> f64 {
     let u = f.inverse() * p;
     match kind {
         GradientKind::Linear => u.x,
@@ -62,7 +62,7 @@ fn layer_xfs() -> Vec<Affine> {
 }
 
 #[test]
-fn every_gradient_samples_where_figcraft_samples_it() {
+fn every_gradient_samples_where_neoxe_samples_it() {
     let (w, h) = (100.0, 80.0);
     for kind in [GradientKind::Linear, GradientKind::Radial, GradientKind::Angular] {
         for g in [two_stop(kind), skewed(kind)] {
@@ -72,7 +72,7 @@ fn every_gradient_samples_where_figcraft_samples_it() {
                 for i in 0..40 {
                     for j in 0..40 {
                         let p = xf * Point::new(w * (i as f64 + 0.5) / 40.0, h * (j as f64 + 0.5) / 40.0);
-                        let want = figcraft_t(kind, f, p);
+                        let want = neoxe_t(kind, f, p);
                         let (got, grad) = vd_t(&out, p).unwrap();
                         let stops: Vec<_> = g.sorted_stops().iter().map(|s| (f64::from(s.position), s.color)).collect();
                         let (a, b) = (color_at(&stops, want), color_at(&grad.stops, got));
@@ -106,7 +106,7 @@ fn the_written_gradient_matches_the_rendered_pixels() {
         for y in (2..78).step_by(3) {
             for x in (2..98).step_by(3) {
                 let pt = Point::new(x as f64 + 0.5, y as f64 + 0.5);
-                let ft = figcraft_t(kind, f, pt);
+                let ft = neoxe_t(kind, f, pt);
                 if kind == GradientKind::Angular && !ft.is_nan() && (!(0.03..=0.97).contains(&ft) || (ft - 0.6).abs() < 0.01) {
                     continue;
                 }

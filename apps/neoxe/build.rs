@@ -12,7 +12,7 @@ mod build_channel;
 fn main() {
     println!("cargo::rerun-if-changed=build.rs");
     println!("cargo::rustc-check-cfg=cfg(windows_slim_errors)");
-    println!("cargo::rustc-check-cfg=cfg(figcraft_nightly_v1)");
+    println!("cargo::rustc-check-cfg=cfg(neoxe_nightly_v1)");
     println!("cargo::rerun-if-changed=../../assets/app-icon/neoxe.ico");
     println!("cargo::rerun-if-changed=../../assets/app-icon/neoxe-nightly.ico");
     println!("cargo::rerun-if-env-changed=NEOXE_BUILD_CHANNEL");
@@ -22,7 +22,7 @@ fn main() {
 
     let nightly = match std::env::var("NEOXE_BUILD_CHANNEL").as_deref() {
         Ok("nightly-v1") => {
-            println!("cargo::rustc-cfg=figcraft_nightly_v1");
+            println!("cargo::rustc-cfg=neoxe_nightly_v1");
             true
         }
         // An empty value (an unset CI input) means the default stable build.

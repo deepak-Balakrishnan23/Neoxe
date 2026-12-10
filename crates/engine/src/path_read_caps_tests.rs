@@ -13,7 +13,7 @@ struct Dir(PathBuf);
 
 impl Dir {
     fn new(name: &str) -> Self {
-        let d = std::env::temp_dir().join(format!("figcraft-caps-{name}-{}", std::process::id()));
+        let d = std::env::temp_dir().join(format!("neoxe-caps-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("folder")).unwrap();
         Self(d)
@@ -90,7 +90,7 @@ fn fonts_and_plugins_are_refused_as_folders() {
     let mut s = Session::new();
     refused(&mut s, "text.loadFont", json!({"path": d.p("folder")}), FOLDER);
     // A plugin folder whose manifest is a folder.
-    std::fs::create_dir_all(d.0.join("plugin").join("figcraft-plugin.json")).unwrap();
+    std::fs::create_dir_all(d.0.join("plugin").join("neoxe-plugin.json")).unwrap();
     refused(&mut s, "plugin.import", json!({"path": d.p("plugin")}), FOLDER);
     assert!(s.prefs.plugins.is_empty());
 }

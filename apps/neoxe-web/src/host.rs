@@ -1,7 +1,6 @@
 //! Host modes: a page that runs NeoXe (as an `<iframe>`, or in its own document) opens
 //! documents in it and stores what it saves instead of the browser downloading. The messages
-//! and the two transports are `craft-web-host`'s (storytold/craft-libs): the same contract as
-//! the other Craft apps' bridges. This module is NeoXe's part of it.
+//! and the two transports are the `craft-web-host` library's. This module is NeoXe's part of it.
 //!
 //! - `?host=parent` (an `<iframe>`, such as a Nextcloud app) talks to the same-origin parent over
 //!   `postMessage`; `data-host="page"` on the canvas (the page's own document) uses DOM
@@ -17,7 +16,7 @@
 //!   download service; in host mode nothing reaches the browser's downloads. `saveAs` says whether
 //!   the file becomes the document's file ([`crate::hostmode::save_as`]):
 //!   - A Save of the file the host opened, under its own name: `false`.
-//!   - A document file (`.figcraft` or `.json`, the formats `file.save` and `file.saveAs` write)
+//!   - A document file (`.neoxe` or `.json`, the formats `file.save` and `file.saveAs` write)
 //!     under a name the host didn't open — Save As, or a Save of a document the host never sent
 //!     (an untitled one): `true`. It becomes the document's file; the next Save sends its name
 //!     with `false`. Names compare without case.

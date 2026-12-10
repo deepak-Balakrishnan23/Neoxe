@@ -104,9 +104,9 @@ fn a_file_with_a_scaled_instance_keeps_its_factor_and_bound_gap_after_save_and_o
     let plain = serde_json::to_value(node(&s, i)).unwrap();
     assert!(plain.get("scale_factor").is_none(), "an unscaled instance saves no factor: {plain}");
     ex(&mut s, "transform.scale", json!({"ids": [i], "factor": 0.5}));
-    let dir = std::env::temp_dir().join(format!("figcraft-scale-bound-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-scale-bound-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("scaled.figcraft");
+    let path = dir.join("scaled.neoxe");
     ex(&mut s, "file.saveAs", json!({"path": path.to_string_lossy()}));
     let mut back = Session::empty();
     back.execute("file.open", &json!({"path": path.to_string_lossy()})).unwrap();
@@ -208,9 +208,9 @@ fn restoring_the_main_from_a_scaled_instance_keeps_its_lengths_and_drops_their_v
 
 #[test]
 fn a_library_instance_whose_main_is_missing_lands_as_a_frame_with_the_lengths_as_drawn() {
-    let dir = std::env::temp_dir().join(format!("figcraft-scale-lib-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-scale-lib-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let lib_path = dir.join("kit.figcraft").to_string_lossy().to_string();
+    let lib_path = dir.join("kit.neoxe").to_string_lossy().to_string();
     let mut lib = Session::new();
     let (b, _a, _i) = row_instance(&mut lib);
     let fa = idv(&ex(&mut lib, "frame.create", json!({"x": 0, "y": 200, "width": 100, "height": 60, "name": "Holder"})));

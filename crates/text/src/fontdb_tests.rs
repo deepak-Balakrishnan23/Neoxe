@@ -80,7 +80,7 @@ fn indexed_test_font(bytes: &[u8], case: &str) -> Vec<u8> {
             let _ = std::fs::remove_file(&self.0);
         }
     }
-    let file = TempFile(std::env::temp_dir().join(format!("figcraft-font-index-{case}-{}.ttc", std::process::id())));
+    let file = TempFile(std::env::temp_dir().join(format!("neoxe-font-index-{case}-{}.ttc", std::process::id())));
     std::fs::write(&file.0, bytes).unwrap();
     index_bytes(&file.0, bytes.len()).unwrap()
 }
@@ -140,7 +140,7 @@ fn macos_font_assets_are_found_in_the_asset_store() {
         }
     }
     // Created fresh: a directory or link already at this predictable name is refused, and not removed.
-    let root = std::env::temp_dir().join(format!("figcraft-font-assets-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("neoxe-font-assets-{}", std::process::id()));
     std::fs::create_dir(&root).unwrap();
     let tmp = TempDir(root);
     let store = tmp.0.join("AssetsV2");
@@ -191,7 +191,7 @@ fn the_scan_skips_named_pipes() {
             let _ = std::fs::remove_dir_all(&self.0);
         }
     }
-    let path = std::env::temp_dir().join(format!("figcraft-font-pipe-{}", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-font-pipe-{}", std::process::id()));
     std::fs::create_dir(&path).unwrap();
     let dir = TempDir(path);
     // POSIX mkfifo is only a test fixture helper, never a runtime font dependency.
@@ -281,7 +281,7 @@ fn the_scan_reads_font_files_without_an_extension() {
         eprintln!("skipping: no installed font to stand in for an activated one");
         return;
     };
-    let dir = std::env::temp_dir().join(format!("figcraft-font-bare-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-font-bare-{}", std::process::id()));
     std::fs::create_dir_all(dir.join(".r")).unwrap();
     std::fs::copy(&font, dir.join(".r/.12345")).unwrap();
     std::fs::write(dir.join(".r/entitlements"), b"<xml/>").unwrap();
@@ -296,7 +296,7 @@ fn the_scan_reads_font_files_without_an_extension() {
     assert!(system_font_dirs().iter().any(|d| d.ends_with("Adobe/CoreSync/plugins/livetype")), "Adobe Fonts' folder is scanned");
 }
 
-/// Fonts downloaded into the suite's font store (by any Craft app) are scanned with the system's.
+/// Fonts downloaded into the shared font store are scanned with the system's.
 #[test]
 fn the_suite_font_store_is_scanned() {
     let store = craft_font_catalog::font_store_dir(&craft_font_catalog::FontEnv::from_process());
@@ -337,8 +337,8 @@ fn a_rescan_offers_fonts_installed_since() {
 /// it has, which win once read.
 #[test]
 fn the_scan_offers_an_embedded_familys_installed_styles() {
-    // Any embedded or installed font stands in for the embedded face (none without craft-fonts on CI).
-    let stand_in = CRAFT_FONTS.first().map(|f| f.bytes.to_vec()).or_else(|| {
+    // Any embedded or installed font stands in for the embedded face (none without bundled fonts on CI).
+    let stand_in = EMBEDDED_FONTS.first().map(|f| f.bytes.to_vec()).or_else(|| {
         let mut installed = BTreeMap::new();
         for dir in system_font_dirs() {
             scan_dir(&dir, 0, &mut installed);
@@ -369,9 +369,9 @@ fn the_scan_offers_an_embedded_familys_installed_styles() {
 fn font_bytes_load_into_the_db() {
     assert!(load_font_bytes(b"not a font".to_vec()).is_empty());
     assert!(load_font_bytes(Vec::new()).is_empty());
-    // With the embedded fonts (absent on CI builds without craft-fonts): a file's family is added,
+    // With the embedded fonts (absent on CI builds without bundled fonts): a file's family is added,
     // and loading the same file again returns it without adding its faces twice.
-    if let Some(f) = CRAFT_FONTS.first() {
+    if let Some(f) = EMBEDDED_FONTS.first() {
         let families = load_font_bytes(f.bytes.to_vec());
         assert_eq!(families.len(), 1);
         assert!(families.iter().all(|f| has_family(f)));
@@ -395,8 +395,8 @@ fn font_bytes_load_into_the_db() {
 /// and style, the latest load over earlier ones; other styles resolve as before.
 #[test]
 fn a_loaded_face_wins_over_the_built_in_one_of_its_family_and_style() {
-    // Any embedded or installed font stands in for the faces (none without craft-fonts on CI).
-    let stand_in = CRAFT_FONTS.first().map(|f| f.bytes.to_vec()).or_else(|| {
+    // Any embedded or installed font stands in for the faces (none without bundled fonts on CI).
+    let stand_in = EMBEDDED_FONTS.first().map(|f| f.bytes.to_vec()).or_else(|| {
         let mut installed = BTreeMap::new();
         for dir in system_font_dirs() {
             scan_dir(&dir, 0, &mut installed);
@@ -588,7 +588,7 @@ fn faces_by_postscript_name() {
     );
     assert_eq!(db.postscript_face("brandsans-bold"), Some(("Brand Sans".to_string(), "Bold".to_string())));
     assert_eq!(db.postscript_face("BrandSans-Light"), None);
-    if let Some(f) = CRAFT_FONTS.first()
+    if let Some(f) = EMBEDDED_FONTS.first()
         && let Some(face) = Face::from_bytes(FontBytes::Static(f.bytes), 0, Some(f.family), Some(f.style))
         && let Some(ps) = face.postscript.clone()
     {
@@ -601,7 +601,7 @@ fn faces_by_postscript_name() {
 #[test]
 fn every_platform_has_a_thai_font_in_the_fallbacks() {
     // Thai typed into a Latin layer (new text starts in Inter) is drawn by the first fallback that
-    // has it: Noto Sans Thai (craft-fonts, Linux), Leelawadee UI or Tahoma (Windows), Thonburi
+    // has it: Noto Sans Thai (bundled fonts, Linux), Leelawadee UI or Tahoma (Windows), Thonburi
     // (macOS). They come after the Latin faces, which go on drawing Latin text.
     let at = |family: &str| FALLBACK_FAMILIES.iter().position(|f| *f == family);
     let latin = at("Segoe UI").unwrap();
@@ -611,7 +611,7 @@ fn every_platform_has_a_thai_font_in_the_fallbacks() {
 }
 
 /// #1902: a web build has no system fonts, so a document's missing characters can only come from
-/// the embedded faces. Every script face craft-fonts can embed (`NEOXE_EMBED_SCRIPTS`) is a
+/// the embedded faces. Every script face bundled fonts can embed (`NEOXE_EMBED_SCRIPTS`) is a
 /// document fallback after the Latin faces; else Hebrew or Devanagari typed into an Inter layer
 /// would stay missing glyphs with its face embedded.
 #[test]
@@ -630,8 +630,8 @@ fn every_embeddable_script_face_is_a_document_fallback() {
     ] {
         assert!(at(face).is_some_and(|i| i > latin), "{face} is a fallback after the Latin faces");
     }
-    // And whatever script face this build embeds (CI builds have craft-fonts; CJK by request).
-    for f in CRAFT_FONTS.iter().filter(|f| f.family.starts_with("Noto Sans") && !f.family.contains("CJK")) {
+    // And whatever script face this build embeds (CI builds have bundled fonts; CJK by request).
+    for f in EMBEDDED_FONTS.iter().filter(|f| f.family.starts_with("Noto Sans") && !f.family.contains("CJK")) {
         assert!(FALLBACK_FAMILIES.contains(&f.family), "embedded {} is a document fallback", f.family);
     }
 }
@@ -666,7 +666,7 @@ fn a_font_file_outside_the_font_folders_is_indexed_from_its_path() {
         .into_iter()
         .find_map(|d| std::fs::read_dir(d).into_iter().flatten().flatten().map(|e| e.path()).find(|p| p.extension().is_some_and(|x| x == "ttf")));
     let Some(font) = installed else { return };
-    let tmp = TempDir(std::env::temp_dir().join(format!("figcraft-font-manager-{}", std::process::id())));
+    let tmp = TempDir(std::env::temp_dir().join(format!("neoxe-font-manager-{}", std::process::id())));
     std::fs::create_dir_all(&tmp.0).unwrap();
     let copy = tmp.0.join("Activated.ttf");
     std::fs::copy(&font, &copy).unwrap();

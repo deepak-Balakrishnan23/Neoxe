@@ -54,7 +54,7 @@ impl Unsaved {
         self.0.len()
     }
 
-    /// Each file as a saved `.figcraft` file in base64 (one that can't be written is left out).
+    /// Each file as a saved `.neoxe` file in base64 (one that can't be written is left out).
     pub fn files(&self) -> Vec<String> {
         let b64 = base64::engine::general_purpose::STANDARD;
         self.0

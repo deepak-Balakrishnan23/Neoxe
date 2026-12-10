@@ -10,7 +10,7 @@ fn saved(name: &str, families: &[&str]) -> String {
     for (i, f) in families.iter().chain(families.first()).enumerate() {
         s.execute("text.create", &json!({"text": "Hamburgefonstiv", "x": 0, "y": 40 * i, "props": {"fontFamily": f}})).unwrap();
     }
-    let path = std::env::temp_dir().join(format!("figcraft-missing-fonts-{name}-{}.figcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-missing-fonts-{name}-{}.neoxe", std::process::id()));
     let path = path.to_string_lossy().into_owned();
     s.execute("file.saveAs", &json!({"path": path})).unwrap();
     path
@@ -133,7 +133,7 @@ fn asked_for_before_the_fonts_are_indexed_it_lists_them_once_they_are() {
 fn placing_images_or_clearing_recents_does_not_bring_it_back() {
     assert!(fonts_indexed());
     let path = saved("place", &["NeoXe Missing Place"]);
-    let svg = std::env::temp_dir().join(format!("figcraft-missing-fonts-place-{}.svg", std::process::id()));
+    let svg = std::env::temp_dir().join(format!("neoxe-missing-fonts-place-{}.svg", std::process::id()));
     std::fs::write(&svg, r#"<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect width="10" height="10"/></svg>"#).unwrap();
     let mut u = Ui::new(Session::new());
     u.app.run_user("file.open", json!({"path": path}));
@@ -167,7 +167,7 @@ pub(crate) fn click_button(u: &mut Ui, label: &str) {
 #[test]
 fn a_family_the_font_store_has_offers_download_and_asks_before_any_download() {
     // A store folder of the tests' own, where downloading was never turned on.
-    neoxe_engine::fonts::download::use_store_dir(std::env::temp_dir().join(format!("figcraft-ui-font-store-{}", std::process::id())));
+    neoxe_engine::fonts::download::use_store_dir(std::env::temp_dir().join(format!("neoxe-ui-font-store-{}", std::process::id())));
     assert!(fonts_indexed());
     let Some(store) = ["Lato", "Merriweather"].into_iter().find(|f| !neoxe_text::has_family(f)) else {
         eprintln!("skipped: these fonts are installed");
@@ -180,7 +180,7 @@ fn a_family_the_font_store_has_offers_download_and_asks_before_any_download() {
     u.frame(vec![]);
     assert_eq!(
         listed(&u)["families"],
-        // Sorted by family: "NeoXe ..." now follows "Merriweather" where "FigCraft ..." preceded it.
+        // Sorted by family: "NeoXe ..." now follows "Merriweather" where "NeoXe ..." preceded it.
         json!([{"family": store, "layers": 1, "source": "Google Fonts"}, {"family": "NeoXe Missing Download", "layers": 2, "source": null}])
     );
     let shown = crate::import_report_tests::shown_texts(u.frame_output(vec![]).shapes);
@@ -199,7 +199,7 @@ fn a_family_the_font_store_has_offers_download_and_asks_before_any_download() {
 
 #[test]
 fn picking_a_font_the_store_has_opens_the_window_on_its_download() {
-    neoxe_engine::fonts::download::use_store_dir(std::env::temp_dir().join(format!("figcraft-ui-font-store-{}", std::process::id())));
+    neoxe_engine::fonts::download::use_store_dir(std::env::temp_dir().join(format!("neoxe-ui-font-store-{}", std::process::id())));
     assert!(fonts_indexed());
     let Some(store) = ["Bungee Shade", "Merriweather", "Lato"].into_iter().find(|f| !neoxe_text::has_family(f)) else {
         eprintln!("skipped: these fonts are installed");
@@ -246,7 +246,7 @@ fn opened_with_record(name: &str, family: &str, style: &str, record: neoxe_doc::
     s.execute("text.create", &json!({"text": "Hamburgefonstiv", "x": 0, "y": 0, "props": {"fontFamily": family, "fontStyle": style}})).unwrap();
     let mut doc = s.doc().unwrap().clone();
     doc.fonts = vec![record];
-    let path = std::env::temp_dir().join(format!("figcraft-missing-fonts-{name}-{}.figcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-missing-fonts-{name}-{}.neoxe", std::process::id()));
     neoxe_format::save_file(&doc, &path, None).unwrap();
     let mut u = Ui::new(Session::new());
     u.app.run_user("file.open", json!({"path": path.to_string_lossy()}));

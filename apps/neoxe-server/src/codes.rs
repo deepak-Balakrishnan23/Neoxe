@@ -43,7 +43,7 @@ fn hex(bytes: &[u8]) -> String {
 impl Key {
     /// Stretch `code` (its symbols, as [`code::normalize`] gives them).
     pub fn new(code: &str) -> Key {
-        let mut k: [u8; 32] = Sha256::new().chain_update(b"figcraft join code\0").chain_update(code.as_bytes()).finalize().into();
+        let mut k: [u8; 32] = Sha256::new().chain_update(b"neoxe join code\0").chain_update(code.as_bytes()).finalize().into();
         for _ in 0..STRETCH {
             k = Sha256::digest(k).into();
         }

@@ -15,7 +15,7 @@ use crate::services::{Desktop, config_dir_for, settings_dir, write_prefs};
 /// A fresh temporary folder with an `app` folder (the executable's) and an `appdata` folder (the
 /// platform's config folder).
 fn root(name: &str) -> PathBuf {
-    let r = std::env::temp_dir().join(format!("figcraft-settings-{name}-{}", std::process::id()));
+    let r = std::env::temp_dir().join(format!("neoxe-settings-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&r);
     std::fs::create_dir_all(r.join("app")).unwrap();
     std::fs::create_dir_all(r.join("appdata")).unwrap();

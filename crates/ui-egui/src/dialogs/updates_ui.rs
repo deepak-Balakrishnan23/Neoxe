@@ -18,7 +18,7 @@ pub(crate) struct Runtime {
     /// The updater; `None` for the Launcher-managed Nightly, which never updates itself.
     ///
     /// Always `None` today: NeoXe has no update feed of its own yet, and craft-update's would
-    /// serve FigCraft builds and overwrite this app. That is the Launcher-managed-Nightly path, so
+    /// serve NeoXe builds and overwrite this app. That is the Launcher-managed-Nightly path, so
     /// every call site already guards it. Restore with a NeoXe feed in `UPDATE_APP`.
     #[cfg(not(target_arch = "wasm32"))]
     updater: Option<Updater>,
@@ -209,7 +209,7 @@ mod tests {
     /// and need not have the focus. The modal result's Escape is its own: the layers stay selected.
     #[test]
     fn escape_closes_the_update_dialogs() {
-        let dir = std::env::temp_dir().join(format!("figcraft-update-escape-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-update-escape-{}", std::process::id()));
         let paths = Paths::under(&dir);
         std::fs::create_dir_all(&paths.data).unwrap();
         std::fs::write(paths.data.join("self-update-done.txt"), "v0.2.0").unwrap();

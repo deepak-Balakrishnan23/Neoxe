@@ -22,8 +22,7 @@ with WebGPU or WebGL2 and WebAssembly SIMD is required (any current browser; Saf
 
 Sketch import and Penpot import/export require the desktop app. To use those documents in the
 browser, open them on desktop and save as `.neoxe`. Browser conversion requests report this
-requirement instead of producing an incomplete document. Native `.neoxe` (and `.figcraft`, the
-name before the rename), `.fig`, SVG and PDF support is retained.
+requirement instead of producing an incomplete document. Native `.neoxe`, `.fig`, SVG and PDF support is retained.
 
 The browser package keeps PNG, JPEG, WebP, GIF and the common bitmap codecs. Less-common
 formats (TIFF, OpenEXR, JPEG 2000, JPEG-LS, DDS, DICOM, DPX/Cineon, FITS, IFF, Netpbm, TGA and XPM)
@@ -288,7 +287,7 @@ await init({ module_or_path: "./neoxe-web-<hash>_bg.wasm" });
   present it takes precedence, so a same-origin framed page uses the parent bridge, while an
   unframed or cross-origin page gets no bridge and keeps normal downloads.
 
-The messages and both transports are the shared contract of [`craft-web-host`](https://github.com/storytold/craft-libs/tree/main/crates/web-host) (storytold/craft-libs#420), the same for every Craft app: its README lists every message, including `saved`, with the compatibility notes. In `neoxe:ready`, `version` is the contract's (`"1"`) and `appVersion` is this app's release. NeoXe reads bytes, so a host sends `bytes`, not a `File`. `neoxe:publish` and `neoxe:published` are NeoXe's own (the contract has no message for a server): they travel the same way, with the same checks.
+The messages and both transports are the shared contract of [`craft-web-host`](https://github.com/storytold/craft-libs/tree/main/crates/web-host) (storytold/craft-libs#420): its README lists every message, including `saved`, with the compatibility notes. In `neoxe:ready`, `version` is the contract's (`"1"`) and `appVersion` is this app's release. NeoXe reads bytes, so a host sends `bytes`, not a `File`. `neoxe:publish` and `neoxe:published` are NeoXe's own (the contract has no message for a server): they travel the same way, with the same checks.
 
 ### Trust and limits
 

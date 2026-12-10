@@ -12,10 +12,10 @@ use crate::plugins_tests::{install, manifest};
 fn echo() -> Vec<u8> {
     wat::parse_str(
         r#"(module
-          (import "figcraft" "reply_read" (func $reply_read (param i32 i32) (result i32)))
-          (import "figcraft" "set_output" (func $set_output (param i32 i32)))
+          (import "neoxe" "reply_read" (func $reply_read (param i32 i32) (result i32)))
+          (import "neoxe" "set_output" (func $set_output (param i32 i32)))
           (memory (export "memory") 1)
-          (func (export "figcraft_run") (param $n i32) (result i32)
+          (func (export "neoxe_run") (param $n i32) (result i32)
             (call $set_output (i32.const 0) (call $reply_read (i32.const 0) (local.get $n)))
             (i32.const 0)))"#,
     )

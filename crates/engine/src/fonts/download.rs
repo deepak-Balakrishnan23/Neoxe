@@ -1,7 +1,7 @@
-//! Downloading a missing font (#754) through the suite's font store, `craft-font-store`: its
+//! Downloading a missing font (#754) through the shared font store, `craft-font-store`: its
 //! pinned Google Fonts and Noto indexes (compiled in) tell which families can be had, and it
 //! downloads their files, checks each one's size and sha256 and installs them into the one folder
-//! every Craft app's font scan reads. Desktop only.
+//! every font scan reads. Desktop only.
 //!
 //! Downloading is off until the user turns it on, in the app's own window ([`allow_downloads`],
 //! which is not a command). The commands drive the store as its agent, as the store's rules
@@ -37,7 +37,7 @@ fn set(family: &str, state: Download) {
     }
 }
 
-/// Use `dir` as the font store instead of the suite's folder, for this process (tests: they never
+/// Use `dir` as the font store instead of the shared folder, for this process (tests: they never
 /// read the user's setting). The first call wins.
 pub fn use_store_dir(dir: PathBuf) {
     let _ = STORE_DIR.set(dir);
@@ -49,7 +49,7 @@ fn store_dir() -> Option<PathBuf> {
     }
     // This crate's tests never touch the user's store.
     if cfg!(test) {
-        return Some(std::env::temp_dir().join(format!("figcraft-font-store-tests-{}", std::process::id())));
+        return Some(std::env::temp_dir().join(format!("neoxe-font-store-tests-{}", std::process::id())));
     }
     font_store_dir(&FontEnv::from_process())
 }
@@ -80,8 +80,7 @@ pub fn downloadable(query: &str) -> Vec<String> {
     named.into_values().filter(|f| !neoxe_text::has_family(f)).map(str::to_string).collect()
 }
 
-/// Whether the user turned downloading fonts on (the setting is the store's, shared by every
-/// Craft app).
+/// Whether the user turned downloading fonts on (the setting is the font store's).
 pub fn downloads_allowed() -> bool {
     store(Caller::Agent).is_some_and(|s| s.network() == Network::On)
 }
@@ -131,7 +130,7 @@ fn download(s: &mut Session, p: &Value) -> Result<Value> {
     let source = index.source_of(found).map(|src| src.name.clone());
     jobs().insert(key, (found.family.clone(), Download::Running { done: 0, total }));
     let name = found.family.clone();
-    let spawned = std::thread::Builder::new().name("figcraft-font-download".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("neoxe-font-download".into()).spawn(move || {
         let result = store.install_family(index, found, &Cancel::new(), &mut |p| set(&name, Download::Running { done: p.done, total: p.total }));
         match result {
             Ok(_) => {
@@ -155,7 +154,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "font.download",
             "Download font",
-            "{family}  downloads a missing font family from the font store (Google Fonts, Noto: pinned, checksum-verified files installed into the Craft apps' shared font folder) on a thread of its own; refused while the user has downloading turned off (only the user turns it on, in Text ▸ Missing fonts). Call again to see its progress; once it is installed, the call fits the open document's text to it (text.refit) → {family, state: downloading|installed, done?, total?, refitted?}",
+            "{family}  downloads a missing font family from the font store (Google Fonts, Noto: pinned, checksum-verified files installed into the shared font folder) on a thread of its own; refused while the user has downloading turned off (only the user turns it on, in Text ▸ Missing fonts). Call again to see its progress; once it is installed, the call fits the open document's text to it (text.refit) → {family, state: downloading|installed, done?, total?, refitted?}",
             true,
             download
         ),

@@ -124,12 +124,12 @@ pub fn specs() -> Vec<CommandSpec> {
             let doc = s.doc_mut()?;
             for n in doc.ids().collect::<Vec<_>>() {
                 if let Some(node) = doc.node(n)
-                    && node.plugin_data.contains_key("figcraft.thumbnail")
+                    && node.plugin_data.contains_key("neoxe.thumbnail")
                 {
-                    doc.get_mut(n)?.plugin_data.remove("figcraft.thumbnail");
+                    doc.get_mut(n)?.plugin_data.remove("neoxe.thumbnail");
                 }
             }
-            doc.get_mut(id)?.plugin_data.insert("figcraft.thumbnail".into(), "true".into());
+            doc.get_mut(id)?.plugin_data.insert("neoxe.thumbnail".into(), "true".into());
             ok()
         }),
         spec!("object.rasterize", "Rasterize selection", "{ids?, scale? (default 2)}", true, rasterize),

@@ -85,7 +85,7 @@ fn live(ctx: &egui::Context, base: &Arc<Document>, roots: &[NodeId], page: Vec<N
             ctx.request_repaint();
         }
     };
-    std::thread::Builder::new().name("figcraft-drag-sprite".into()).stack_size(neoxe_render::RENDER_STACK).spawn(render).ok()?;
+    std::thread::Builder::new().name("neoxe-drag-sprite".into()).stack_size(neoxe_render::RENDER_STACK).spawn(render).ok()?;
     Some(Live { to, from, sent: (0.0, 0.0), shown: (0.0, 0.0) })
 }
 
@@ -412,7 +412,7 @@ fn plan(
         return None;
     }
     let view = neoxe_render::View { origin: (bounds.x0, bounds.y0), scale, width: pix.width(), height: pix.height() };
-    let tex = ctx.load_texture("figcraft-drag-sprite", crate::render_worker::screen_image(&pix, base.color_profile), egui::TextureOptions::LINEAR);
+    let tex = ctx.load_texture("neoxe-drag-sprite", crate::render_worker::screen_image(&pix, base.color_profile), egui::TextureOptions::LINEAR);
     let t = base.world_transform(roots[0]).translation();
     let reads_under =
         roots.iter().flat_map(|i| base.subtree(*i)).any(|i| base.node(i).is_some_and(|n| n.visible && neoxe_render::backdrop::has_effects(n)));

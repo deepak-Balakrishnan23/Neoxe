@@ -341,11 +341,11 @@ fn tools() -> Vec<Value> {
         tool(
             "sync_mappings",
             "Sync mappings with a repository",
-            "Apply a code repository's figcraft.connect.json to the open design (`import`, one undo step), or write the design's mappings to it (`export`, keeping its other keys and the links of components this design doesn't have). Run `import` first when component_mappings shows less than the repository should have.",
+            "Apply a code repository's neoxe.connect.json to the open design (`import`, one undo step), or write the design's mappings to it (`export`, keeping its other keys and the links of components this design doesn't have). Run `import` first when component_mappings shows less than the repository should have.",
             obj(
                 json!({
                     "direction": {"type": "string", "enum": ["import", "export"], "description": "import: file to design. export: design to file"},
-                    "path": string("The file (default figcraft.connect.json where this server runs)")
+                    "path": string("The file (default neoxe.connect.json where this server runs)")
                 }),
                 &["direction"],
             ),
@@ -586,7 +586,7 @@ fn sync_mappings(b: &mut dyn Backend, a: &Map<String, Value>) -> Result<ToolResu
         Some("export") => "codeConnect.export",
         _ => return Err("`direction`: import or export".into()),
     };
-    let path = std::path::absolute(s_arg(a, "path")?.unwrap_or("figcraft.connect.json")).map_err(|e| format!("path: {e}"))?;
+    let path = std::path::absolute(s_arg(a, "path")?.unwrap_or("neoxe.connect.json")).map_err(|e| format!("path: {e}"))?;
     exec(b, command, json!({"path": path.to_string_lossy()})).map(|v| ToolResult::json(&v))
 }
 

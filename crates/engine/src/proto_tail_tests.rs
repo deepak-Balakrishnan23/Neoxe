@@ -68,7 +68,7 @@ fn widgets_react_to_clicks_on_the_prototypes_own_copy() {
     let (w, _) = crate::widgets_tests::insert(&mut s);
     let editor = s.doc().unwrap().clone();
     let undo = crate::plugins_tests::undo_len(&s);
-    let state = |d: &neoxe_doc::Document| d.node(w).and_then(|n| n.plugin_data.get("figcraft.widget.state").cloned()).unwrap_or_default();
+    let state = |d: &neoxe_doc::Document| d.node(w).and_then(|n| n.plugin_data.get("neoxe.widget.state").cloned()).unwrap_or_default();
     // Clicking calls the plugin back with the prototype's state of the widget, which it redraws.
     let (copy, out) = click_on(&s, editor.clone(), w, "inc").unwrap();
     assert_eq!(out["state"], json!({"n": 2}));

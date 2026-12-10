@@ -22,7 +22,7 @@ neoxe-svg = { workspace = true }
 neoxe-pdf = { workspace = true }
 neoxe-vectordrawable = { workspace = true }
 craft-docpath = { workspace = true }
-# The agent settings of Preferences (`Prefs::agents`, `pref.agents`), shared by every Craft app.
+# The agent settings of Preferences (`Prefs::agents`, `pref.agents`).
 craft-control = { workspace = true }
 neoxe-plugin = { workspace = true }
 serde = { workspace = true }

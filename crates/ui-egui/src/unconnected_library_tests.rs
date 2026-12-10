@@ -13,9 +13,9 @@ use crate::style_picker::StyleSlot;
 /// A selected rectangle in a file that enabled the library "Kit", whose file no longer publishes
 /// one; the library's folder (one per `tag`, as tests run in parallel), to remove afterwards.
 fn file_with_a_gone_library(tag: &str) -> (Ui, NodeId, std::path::PathBuf) {
-    let dir = std::env::temp_dir().join(format!("figcraft-unconnected-library-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-unconnected-library-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("kit.figcraft");
+    let path = dir.join("kit.neoxe");
     let mut kit = Session::new();
     kit.execute("file.rename", &json!({"name": "Kit"})).ok();
     kit.execute("style.create", &json!({"type": "paint", "name": "Ocean", "value": "#00ffff"})).unwrap();

@@ -1,4 +1,4 @@
-//! The font database: embedded craft-fonts faces plus (on desktop) the system's fonts.
+//! The font database: embedded bundled fonts faces plus (on desktop) the system's fonts.
 
 use std::collections::{BTreeMap, HashMap};
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
@@ -13,14 +13,14 @@ use skrifa::{GlyphId, MetadataProvider};
 
 use crate::color::{ColorLayer, Rasters};
 
-/// A font from the optional craft-fonts build input (empty unless built with `CRAFT_FONTS_DIR`).
-pub struct CraftFont {
+/// A font from the optional bundled fonts build input (empty unless built with `NEOXE_FONTS_DIR`).
+pub struct EmbeddedFont {
     pub family: &'static str,
     pub style: &'static str,
     pub bytes: &'static [u8],
 }
 
-include!(concat!(env!("OUT_DIR"), "/craft_fonts.rs"));
+include!(concat!(env!("OUT_DIR"), "/embedded_fonts.rs"));
 
 #[derive(Clone)]
 pub enum FontBytes {
@@ -573,7 +573,7 @@ fn names(f: &skrifa::FontRef) -> (Option<String>, Option<String>) {
     (family, style)
 }
 
-/// Families tried, in order, for characters a text's own font lacks. Every script face craft-fonts
+/// Families tried, in order, for characters a text's own font lacks. Every script face bundled fonts
 /// can embed (Noto Sans Arabic, Thai, Hebrew, Devanagari, Georgian) is here after the Latin faces,
 /// so a web build that embeds one (`NEOXE_EMBED_SCRIPTS`, #1902) draws that script in an Inter
 /// document: the browser has no other fonts. The symbol fonts come last: Apple Symbols (macOS),
@@ -728,7 +728,7 @@ pub fn db() -> &'static RwLock<FontDb> {
 fn raw_db() -> &'static RwLock<FontDb> {
     DB.get_or_init(|| {
         let mut db = FontDb::default();
-        for f in CRAFT_FONTS.iter() {
+        for f in EMBEDDED_FONTS.iter() {
             if let Some(face) = Face::from_bytes(FontBytes::Static(f.bytes), 0, Some(f.family), Some(f.style)) {
                 db.add(face);
             }
@@ -1372,7 +1372,7 @@ fn system_font_dirs() -> Vec<std::path::PathBuf> {
         // and those fontconfig names (NixOS and Guix keep fonts only there).
         v.extend(craft_font_catalog::font_dirs(&craft_font_catalog::FontEnv::from_process()));
     }
-    // Fonts any Craft app downloaded into the suite's font store (a download being installed is a
+    // Fonts downloaded into the shared font store (a download being installed is a
     // `.part` file, which the walk skips).
     #[cfg(not(target_arch = "wasm32"))]
     v.extend(craft_font_catalog::font_store_dir(&craft_font_catalog::FontEnv::from_process()));

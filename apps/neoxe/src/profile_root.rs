@@ -140,7 +140,7 @@ mod tests {
             static NEXT: AtomicU64 = AtomicU64::new(0);
             let root = loop {
                 let candidate = std::env::temp_dir().join(format!(
-                    "figcraft-profile-spec-{label}-{}-{}",
+                    "neoxe-profile-spec-{label}-{}-{}",
                     std::process::id(),
                     NEXT.fetch_add(1, Ordering::Relaxed)
                 ));
@@ -161,7 +161,7 @@ mod tests {
     }
 
     #[test]
-    fn spec_preserves_figcraft_isolation_policy() {
+    fn spec_preserves_neoxe_isolation_policy() {
         let isolated = spec_with(|_| None);
         assert_eq!(isolated.app_id, APP_ID);
         assert_eq!(isolated.display_name, DISPLAY_NAME);
@@ -237,7 +237,7 @@ mod tests {
     }
 
     #[test]
-    fn a_non_directory_profile_root_stops_figcraft_startup() {
+    fn a_non_directory_profile_root_stops_neoxe_startup() {
         let tmp = TempDir::new("invalid-root");
         let invalid = tmp.0.join("not-a-directory");
         std::fs::write(&invalid, b"ordinary file").unwrap();
@@ -280,7 +280,7 @@ mod tests {
 
     // A `portable` file with no NeoXe beside it is someone else's: it doesn't make a folder a copy.
     #[test]
-    fn a_marker_that_no_figcraft_copy_sits_beside_is_someone_elses_file() {
+    fn a_marker_that_no_neoxe_copy_sits_beside_is_someone_elses_file() {
         let tmp = TempDir::new("foreign-marker");
         std::fs::write(tmp.0.join("portable"), b"another program's file").unwrap();
         assert_eq!(super::portable_copy_around(&tmp.0.join("nightly")), None);

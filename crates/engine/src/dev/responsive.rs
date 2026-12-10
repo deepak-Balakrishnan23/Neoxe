@@ -15,9 +15,9 @@ use crate::params::{get, req_targets};
 use crate::{Result, Session, bad, spec};
 
 /// Layer data key: which version of a design a frame is.
-pub const VIEWPORT_KEY: &str = "figcraft.viewport";
+pub const VIEWPORT_KEY: &str = "neoxe.viewport";
 /// Layer data key: which design it is a version of.
-pub const GROUP_KEY: &str = "figcraft.viewportGroup";
+pub const GROUP_KEY: &str = "neoxe.viewportGroup";
 /// The annotation category responsive rules go in.
 pub const RULES_CATEGORY: &str = "Responsive";
 /// The versions a frame can be.

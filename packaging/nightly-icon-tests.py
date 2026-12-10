@@ -12,7 +12,7 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parent
 ICONS = ROOT / "assets/app-icon"
-SPEC = importlib.util.spec_from_file_location("figcraft_nightly_icons", HERE / "nightly-icons.py")
+SPEC = importlib.util.spec_from_file_location("neoxe_nightly_icons", HERE / "nightly-icons.py")
 ICON = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(ICON)
 PROVENANCE = json.loads((ICONS / "nightly-provenance.json").read_text())

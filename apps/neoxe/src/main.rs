@@ -219,8 +219,6 @@ impl eframe::App for App {
     }
 
     fn on_exit(&mut self) {
-        // Agents and scripts can't reach a closing app: its connection file goes first.
-        with_app(|fig| fig.agents = None);
         if let Some(control) = self.control.take() {
             control.stop();
         }
@@ -265,7 +263,7 @@ fn initialize_nightly_identity() -> Result<(), String> {
 /// Whether a refusal may also open a native message box. Standard error always carries the reason;
 /// this only adds a box where one renders without the app's event loop. Never on macOS: rfd's alert
 /// there needs the AppKit run loop this start has not reached, so a refused nightly launch hung in
-/// an invisible modal instead of exiting (GridCraft Mac smoke, 2026-11-26).
+/// an invisible modal instead of exiting (macOS smoke test, 2026-11-26).
 fn refusal_dialog(flavor: build_flavor::BuildFlavor, desktop_session: bool, macos: bool) -> bool {
     build_flavor::needs_native_error(flavor, desktop_session) && !macos
 }
@@ -313,7 +311,7 @@ fn has_launcher_delimiter(argv: &[std::ffi::OsString]) -> bool {
 /// version query first: `None` means the query did (there is nothing left to start).
 ///
 /// Stable keeps its arguments and its directory policy untouched; a Nightly build self-isolates
-/// into `craft_nightly::canonical_profile_root("figcraft")` on direct launch or uses the
+/// into `craft_nightly::canonical_profile_root("neoxe")` on direct launch or uses the
 /// Launcher's `--launch-profile nightly-v1 --profile-root <dir>` override.
 fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
     let argv: Vec<_> = std::env::args_os().skip(1).collect();
@@ -339,7 +337,7 @@ fn prepare_launch() -> Option<Vec<std::ffi::OsString>> {
     if let Some(root) = launch_profile::current().root() {
         // Everything that names or finds the app now names the Nightly, from the first frame on.
         neoxe_ui_egui::channel::install_nightly(env!("NEOXE_BUILT_VERSION"), option_env!("NEOXE_BUILD_SHA"));
-        // The suite's font store is shared with the stable app: the Nightly installs and reads its
+        // The shared font store is shared with the stable app: the Nightly installs and reads its
         // fonts inside its own profile instead.
         neoxe_engine::fonts::download::use_store_dir(root.join("Fonts"));
         neoxe_engine::icons::use_dir(root.join("Icons"));
@@ -521,7 +519,6 @@ fn main() -> eframe::Result {
     } else {
         fig.set_startup_update_check(true);
     }
-    let own_roots = roots.is_some();
     let files = file_watch::Watch::start(wake(&ctx_slot), roots.clone());
     fig.automation_roots = roots;
     fig.ui.home = offered;
@@ -552,10 +549,6 @@ fn main() -> eframe::Result {
             }
         }
     }
-    let (agent_queue, agent_slot) = (queue.clone(), ctx_slot.clone());
-    // Only a `--control` server that started manages the channel; one that failed leaves the window
-    // to the launcher's switch.
-    let control_port = control.as_ref().map(control_server::Running::port);
     let icon = services::window_icon();
     // The app id is the Wayland app_id and the X11 window class on Linux: the desktop entry's name
     // and StartupWMClass (FreeBSD's package matches the binary's name instead).
@@ -573,7 +566,7 @@ fn main() -> eframe::Result {
         viewport = viewport.with_maximized(w.maximized).with_fullscreen(w.fullscreen);
     }
     // Who draws the window frame is decided once, before the viewport is built, by the shared
-    // craft-window crate (the rest of the Craft suite uses it too). On macOS the system frame is
+    // craft-window crate. On macOS the system frame is
     // kept with NeoXe's inset traffic lights; on Windows it is the system frame; on Linux the
     // decision follows the desktop: a Wayland compositor with server-side decorations (KDE, Sway,
     // Hyprland, COSMIC) or an X11 window manager keeps the native frame, while GNOME's Mutter —
@@ -643,21 +636,6 @@ fn main() -> eframe::Result {
                 graphics.opened(&state.adapter.get_info())?;
             }
             with_app(|fig| fig.services.set_egui_context(&cc.egui_ctx));
-            // Agents in the open window, through the ArtCraft Launcher's switch: not in a Nightly,
-            // which never opens the control channel; a window started with `--control` keeps that
-            // channel for the whole run and takes no agents through the switch.
-            if !nightly {
-                let ctx = cc.egui_ctx.clone();
-                let switch = agents::switch(move || ctx.request_repaint());
-                with_app(|fig| {
-                    let sink = agents::Sink { queue: agent_queue.clone(), ctx: agent_slot.clone(), events: fig.session.events.clone() };
-                    let link = agents::link(services::config_dir(), switch, own_roots, sink);
-                    fig.agents = Some(match control_port {
-                        Some(p) => link.launched_with_control(p),
-                        None => link,
-                    });
-                });
-            }
             // Install the macOS app and Window menus through craft-menu: Quit (⌘Q) still asks the app
             // before closing (#857), and registering the Window menu lets AppKit attach Move & Resize
             // (Fn+Ctrl+Arrow window tiling) and the live window list.
@@ -727,7 +705,7 @@ fn asks_for_user_name(settings: bool, control: bool) -> bool {
 ///
 /// A blank stored name counts as that default too, because that is what `pref.userName` keeps:
 /// clearing Preferences ▸ Your name puts the default back, there being no empty name to hold. So,
-/// unlike WordCraft (#4368, where a name cleared in Options stays empty), a NeoXe name cleared
+/// a NeoXe name cleared
 /// on a desktop start is filled from the account again; the name to keep is one typed there.
 ///
 /// The name goes through `pref.userName`, as one typed in Preferences does, so it is cleaned the
@@ -746,8 +724,8 @@ fn use_system_user_name(session: &mut Session, ask: bool, system: impl FnOnce() 
     }
 }
 
-/// The window frame NeoXe starts with, decided by the shared craft-window crate so every Craft app
-/// agrees on who draws the frame per desktop. The override variable is `NEOXE_TITLEBAR`
+/// The window frame NeoXe starts with, decided by the shared craft-window crate
+/// per desktop. The override variable is `NEOXE_TITLEBAR`
 /// (`app` / `system`). macOS keeps its inset traffic lights unchanged (craft-window returns the
 /// desktop frame there); Windows keeps the system frame; on Linux the compositor/window manager
 /// decides (KDE/Sway/Hyprland/COSMIC and X11 keep the native frame, GNOME gets the custom one).
@@ -938,11 +916,11 @@ mod launcher_delimiter_tests {
 
     #[test]
     fn recognizes_delimiter_immediately_after_nightly_header_flags() {
-        assert!(has_launcher_delimiter(&args(&["--launch-profile", "nightly-v1", "--profile-root", "/tmp/p", "--", "a.figcraft"])));
+        assert!(has_launcher_delimiter(&args(&["--launch-profile", "nightly-v1", "--profile-root", "/tmp/p", "--", "a.neoxe"])));
         assert!(has_launcher_delimiter(&args(&["--launch-profile=nightly-v1", "--profile-root=/tmp/p", "--"])));
-        assert!(!has_launcher_delimiter(&args(&["--launch-profile", "nightly-v1", "--profile-root", "/tmp/p", "a.figcraft", "--", "b.figcraft"])));
+        assert!(!has_launcher_delimiter(&args(&["--launch-profile", "nightly-v1", "--profile-root", "/tmp/p", "a.neoxe", "--", "b.neoxe"])));
         assert!(!has_launcher_delimiter(&args(&["--launch-profile", "nightly-v1", "--profile-root", "/tmp/p"])));
-        assert!(!has_launcher_delimiter(&args(&["--", "a.figcraft"])));
+        assert!(!has_launcher_delimiter(&args(&["--", "a.neoxe"])));
         assert!(!has_launcher_delimiter(&args(&[])));
     }
 }
@@ -1037,10 +1015,10 @@ mod system_name_tests {
         // The upgrade regression: a file written under the old default keeps its authors on disk, and
         // its threads stay in the renamed person's Mine. Nothing more: a file can't say which "You"
         // wrote a message, so changing one still takes the name it was signed with.
-        let dir = std::env::temp_dir().join(format!("figcraft-system-name-upgrade-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-system-name-upgrade-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("comments.figcraft").to_string_lossy().into_owned();
+        let path = dir.join("comments.neoxe").to_string_lossy().into_owned();
 
         let mut before = Session::new();
         let c = before.execute("comment.add", &json!({"x": 0, "y": 0, "text": "Old note"})).unwrap()["id"].as_u64().unwrap();
@@ -1075,8 +1053,7 @@ mod system_name_tests {
     fn a_cleared_name_is_the_default_and_is_taken_from_the_account_again() {
         // Clearing Preferences ▸ Your name puts the default back (`pref.userName` has no empty name
         // to hold), so the next desktop start reads it as "no name chosen" and fills the account's.
-        // WordCraft (#4368) keeps a cleared name empty; NeoXe has no cleared state to honour, so
-        // the name to keep is one typed there.
+        // NeoXe has no cleared state to honour, so the name to keep is one typed there.
         let mut s = Session::new();
         s.execute("pref.userName", &json!({"name": "Grace Hopper"})).unwrap();
         s.execute("pref.userName", &json!({"name": " "})).unwrap();

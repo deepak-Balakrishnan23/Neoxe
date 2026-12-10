@@ -612,10 +612,10 @@ fn style_picker_icon_buttons_paint_16pt() {
 
 #[test]
 fn a_reopened_files_text_styles_picker_lists_its_librarys_styles_without_the_assets_tab() {
-    let dir = std::env::temp_dir().join(format!("figcraft-picker-library-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-picker-library-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir(&dir).unwrap();
-    let (library, file) = (dir.join("ds.figcraft"), dir.join("site.figcraft"));
+    let (library, file) = (dir.join("ds.neoxe"), dir.join("site.neoxe"));
     let mut publisher = Session::new();
     publisher.execute("style.create", &json!({"type": "text", "name": "Display", "value": {"fontFamily": "Inter", "fontSize": 48}})).unwrap();
     publisher.execute("library.publish", &json!({})).unwrap();
@@ -664,7 +664,7 @@ fn a_library_that_cant_be_read_is_tried_again_only_after_the_refresh_interval() 
     s.doc_mut().unwrap().libraries_mut().enabled.push(neoxe_doc::LibraryLink {
         id: "elsewhere".into(),
         name: "Elsewhere".into(),
-        path: "file://server/share/ds.figcraft".into(),
+        path: "file://server/share/ds.neoxe".into(),
         relative: String::new(),
         version: 0,
     });

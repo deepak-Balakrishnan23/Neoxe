@@ -30,7 +30,7 @@ Releases also ship it ready-built for Linux (`neoxe-server-<version>-linux-x86_6
 - `--listen` defaults to `127.0.0.1:47900`: only this machine can connect. `0.0.0.0:47900` (or an
   interface's address) lets the network in; put it behind a TLS reverse proxy before you expose
   it beyond a trusted network (see below).
-- `--data` is the data directory (default `./figcraft-data`), made if missing. One server at a
+- `--data` is the data directory (default `./neoxe-data`), made if missing. One server at a
   time uses a directory: a second one refuses to start.
 - Logs go to standard output (`RUST_LOG=debug` for more). They name files, link ids and addresses,
   never keys, tokens or what files contain; what the operator watches for comes as `key=value`
@@ -387,7 +387,7 @@ are errors):
 | Key | Default | Meaning |
 |---|---|---|
 | `listen` | `127.0.0.1:47900` | Where to listen |
-| `data` | `figcraft-data` | The data directory |
+| `data` | `neoxe-data` | The data directory |
 | `public_url` | (the listen address) | How links name the server, when people reach it another way (a reverse proxy: `wss://neoxe.example.com/`) |
 | `max_files` | 1000 | Most files kept |
 | `max_file_mb` | 64 (16 when open) | Largest file (its snapshot), in MiB; a welcome carries the whole file, so messages may be as large as a file and 1 MiB (at least 64 MiB on a private server). The app opens files of up to 1023 MiB; above 64 with `open_publish` the server warns |
@@ -847,7 +847,7 @@ docker build -f packaging/server/Dockerfile -t neoxe-server .
 sudo install -d /etc/neoxe-server
 printf 'listen = "0.0.0.0:47900"\ndata = "/data"\npublic_url = "wss://neoxe.example.com/"\n' | sudo tee /etc/neoxe-server/server.toml
 docker run -d --name neoxe-server --restart unless-stopped -p 127.0.0.1:47900:47900 \
-  -v figcraft-data:/data -v /etc/neoxe-server/server.toml:/etc/neoxe-server/server.toml:ro neoxe-server
+  -v neoxe-data:/data -v /etc/neoxe-server/server.toml:/etc/neoxe-server/server.toml:ro neoxe-server
 docker exec neoxe-server /usr/local/bin/neoxe-server --config /etc/neoxe-server/server.toml key
 ```
 

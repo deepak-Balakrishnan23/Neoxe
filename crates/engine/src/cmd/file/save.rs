@@ -20,7 +20,7 @@ pub fn thumbnail(doc: &Document) -> Option<Vec<u8>> {
     doc.ids()
         .find_map(|id| {
             let n = doc.node(id)?;
-            if !n.kind.is_frame_like() || n.plugin_data.get("figcraft.thumbnail").map(String::as_str) != Some("true") {
+            if !n.kind.is_frame_like() || n.plugin_data.get("neoxe.thumbnail").map(String::as_str) != Some("true") {
                 return None;
             }
             // Hidden library-store pages are not document pages.
@@ -37,7 +37,7 @@ pub fn thumbnail(doc: &Document) -> Option<Vec<u8>> {
         })
 }
 
-/// The `.figcraft` file for a document: content, thumbnail and version history.
+/// The `.neoxe` file for a document: content, thumbnail and version history.
 pub fn file_bytes(ds: &DocState) -> Result<Vec<u8>> {
     FileSnapshot::of(ds).encode()
 }
@@ -229,7 +229,7 @@ fn save_to(s: &mut Session, path: Option<String>, overwrite: bool) -> Result<Val
         let ds = s.docs.get(i).ok_or(EngineError::NoDocument)?;
         let bytes = FileSnapshot::of(ds).encode()?;
         // The download can still be refused: the caller marks the file saved once it was delivered.
-        let name = format!("{}.figcraft", ds.doc.name);
+        let name = format!("{}.neoxe", ds.doc.name);
         let out = json!({"name": name, "bytes": bytes.len(), "data": base64::engine::general_purpose::STANDARD.encode(&bytes)});
         return Ok(with_font_warning(&ds.doc, out));
     };
@@ -453,7 +453,7 @@ pub(super) fn save_as(s: &mut Session, p: &Value) -> Result<Value> {
     match string(p, "path") {
         Some(mut path) => {
             if ext(&path).is_empty() {
-                path.push_str(".figcraft");
+                path.push_str(".neoxe");
             }
             save_to(s, Some(path), false)
         }

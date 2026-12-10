@@ -83,7 +83,7 @@ fn marking_is_undoable_saved_and_clearable() {
     let mut s = session();
     let f = frame(&mut s, "Home", 1440);
     s.execute("responsive.set", &json!({"id": f, "viewport": "desktop", "group": "Home"})).unwrap();
-    let path = std::env::temp_dir().join(format!("figcraft-responsive-{}.figcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-responsive-{}.neoxe", std::process::id()));
     s.execute("file.save", &json!({"path": path})).unwrap();
     let mut back = Session::new();
     back.execute("file.open", &json!({"path": path})).unwrap();
@@ -224,9 +224,9 @@ fn stored_values_that_arent_marks_are_left_out() {
     let mut s = session();
     let f = frame(&mut s, "Home", 1440);
     let odd = frame(&mut s, "Odd", 800);
-    s.execute("node.set", &json!({"ids": [odd], "props": {"pluginData": {"figcraft.viewport": "watch"}}})).unwrap();
+    s.execute("node.set", &json!({"ids": [odd], "props": {"pluginData": {"neoxe.viewport": "watch"}}})).unwrap();
     let long = "g".repeat(500);
-    s.execute("node.set", &json!({"ids": [f], "props": {"pluginData": {"figcraft.viewport": "desktop", "figcraft.viewportGroup": long}}})).unwrap();
+    s.execute("node.set", &json!({"ids": [f], "props": {"pluginData": {"neoxe.viewport": "desktop", "neoxe.viewportGroup": long}}})).unwrap();
     let v = s.execute("responsive.list", &json!({})).unwrap();
     let versions = v["versions"].as_array().unwrap();
     assert_eq!(versions.len(), 1, "{v}");

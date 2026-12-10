@@ -138,8 +138,7 @@ pub struct ControlRequest {
     /// The transport stops waiting after its timeout; discard requests still queued then. The UI
     /// passes the same gate to its screenshot's final commit.
     pub state: RequestGate,
-    /// The folders this request's files are confined to: an agent's, let in by the ArtCraft
-    /// Launcher's switch (#2740). `None`: the app's own roots, if it was started with any.
+    /// The folders this request's files are confined to: an agent's. `None`: the app's own roots, if it was started with any.
     pub roots: Option<std::sync::Arc<neoxe_engine::file_access::Roots>>,
 }
 
@@ -338,7 +337,7 @@ pub(crate) const SHOT_TIMEOUT: f64 = 60.0;
 /// its final pass).
 const SHOT_SETTLE_PASSES: u8 = 3;
 
-/// The suite's capture budget, counted over in-flight and completed-but-undrained images.
+/// The capture budget, counted over in-flight and completed-but-undrained images.
 pub(crate) const MAX_SHOTS: usize = 4;
 const MAX_SHOT_IMAGE_BYTES: usize = 128 * 1024 * 1024;
 const MAX_SHOT_TOTAL_BYTES: usize = 256 * 1024 * 1024;
@@ -1652,11 +1651,6 @@ fn handle_method(app: &mut FigApp, ctx: &Context, method: &str, p: &Value) -> Re
             // The name of the control with the keyboard (what a screen reader announces).
             if let Some(f) = v.get_mut("focus") {
                 f["control"] = json!(crate::a11y::focused_name(ctx));
-            }
-            // Where the agents link stands: the port agents connect on, or why they can't.
-            #[cfg(not(target_arch = "wasm32"))]
-            if let Some(agents) = &app.agents {
-                v["agentLink"] = json!(agents.status());
             }
             Ok(v)
         }

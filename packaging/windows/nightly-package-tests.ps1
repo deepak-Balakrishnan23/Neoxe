@@ -46,7 +46,7 @@ if (-not $FixtureRoot -or -not [IO.Path]::IsPathRooted($FixtureRoot)) { throw 's
 $testRoot = Join-Path $FixtureRoot ("nightly-notices-" + [Guid]::NewGuid().ToString('N'))
 try {
   $repo = Join-Path $testRoot 'app'
-  $fontRepo = Join-Path $testRoot 'craft-fonts'
+  $fontRepo = Join-Path $testRoot 'fonts'
   $family = Join-Path $fontRepo 'fonts\ExampleFamily'
   $stage = Join-Path $testRoot 'stage'
   New-Item -ItemType Directory -Force -Path $repo, $family, $stage | Out-Null

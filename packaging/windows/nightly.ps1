@@ -57,7 +57,7 @@ function Copy-NightlyNotices([string] $RepositoryRoot, [string] $FontRepository,
   }
   if ($FontRepository) {
     $fonts = Join-Path $FontRepository 'fonts'
-    if (-not (Test-Path -LiteralPath $fonts -PathType Container)) { throw 'CRAFT_FONTS_DIR has no fonts directory for the bundled notices' }
+    if (-not (Test-Path -LiteralPath $fonts -PathType Container)) { throw 'NEOXE_FONTS_DIR has no fonts directory for the bundled notices' }
     foreach ($family in Get-ChildItem -LiteralPath $fonts -Directory) {
       $license = Join-Path $family.FullName 'OFL.txt'
       if (Test-Path -LiteralPath $license) { Copy-Item -LiteralPath $license -Destination (Join-Path $Destination "OFL-$($family.Name).txt") }
@@ -117,7 +117,7 @@ New-Item -ItemType Directory -Force -Path $Stage | Out-Null
 Copy-Item -LiteralPath $Exe -Destination (Join-Path $Stage 'neoxe.exe')
 # Signing happens only in the separate trusted step, using sign.ps1 -Required.
 # The intermediate's filename cannot satisfy the feed-ready archive contract.
-Copy-NightlyNotices $Root $env:CRAFT_FONTS_DIR $Stage
+Copy-NightlyNotices $Root $env:NEOXE_FONTS_DIR $Stage
 if ((Get-ChildItem -LiteralPath $Stage -Filter '*.exe').Count -ne 1 -or (Test-Path (Join-Path $Stage 'portable'))) {
   throw 'nightly stage contains an unexpected executable or portable fallback marker'
 }

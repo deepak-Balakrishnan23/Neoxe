@@ -14,7 +14,7 @@ fn id(v: &Value) -> u64 {
 }
 
 fn temp(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-fig-export-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-fig-export-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name)
 }
@@ -116,7 +116,7 @@ fn fig_export_survives_junk_params() {
         }
     }
     // A failed write leaves no temporary file behind.
-    assert!(!std::path::Path::new(".tmp-figcraft").exists());
+    assert!(!std::path::Path::new(".tmp-neoxe").exists());
     // An empty document exports too.
     let mut s = Session::new();
     assert!(s.execute("file.export", &json!({"format": "fig"})).is_ok());

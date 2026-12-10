@@ -98,7 +98,7 @@ fn variables_styles_and_instance_sizes_come_back() {
     // What the outline shows: the instance in the dark frame takes the dark values.
     assert!(before.iter().any(|l| l.contains("\"In the dark\"") && l.contains("111827")), "{before:#?}");
     assert!(before.iter().any(|l| l.contains("\"Resized\"") && l.contains("200.0×120.0")), "{before:#?}");
-    let path = std::env::temp_dir().join(format!("figcraft-fig-assets-{}.fig", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-fig-assets-{}.fig", std::process::id()));
     let r = run(&mut s, "file.export", json!({"format": "fig", "path": path.to_string_lossy()}));
     assert_eq!(r["warnings"], json!([]));
     let r = run(&mut s, "file.open", json!({"path": path.to_string_lossy()}));
@@ -130,7 +130,7 @@ fn a_text_styles_paragraph_values_come_back_from_a_fig_file() {
     let t = id(&run(&mut s, "text.create", json!({"text": "One\nTwo", "x": 0, "y": 0})));
     run(&mut s, "node.set", json!({"ids": [t], "paragraphSpacing": 12, "paragraphIndent": 8, "listStyle": "bulleted"}));
     run(&mut s, "style.create", json!({"type": "text", "name": "Audit", "from": t}));
-    let path = std::env::temp_dir().join(format!("figcraft-fig-text-style-{}.fig", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-fig-text-style-{}.fig", std::process::id()));
     run(&mut s, "file.export", json!({"format": "fig", "path": path.to_string_lossy()}));
     run(&mut s, "file.open", json!({"path": path.to_string_lossy()}));
     let _ = std::fs::remove_file(&path);
@@ -147,13 +147,13 @@ fn a_text_styles_paragraph_values_come_back_from_a_fig_file() {
 fn every_example_keeps_its_variables_and_styles() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let Ok(files) = std::fs::read_dir(dir) else { return };
-    for p in files.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "figcraft")) {
+    for p in files.flatten().map(|e| e.path()).filter(|p| p.extension().is_some_and(|x| x == "neoxe")) {
         let mut s = Session::new();
         run(&mut s, "file.open", json!({"path": p.to_string_lossy()}));
         let before = outline(s.doc().unwrap());
         let counts = |d: &Document| (d.variables.collections.len(), d.variables.variables.len(), d.styles.len());
         let had = counts(s.doc().unwrap());
-        let out = std::env::temp_dir().join(format!("figcraft-fig-assets-{}-{}.fig", std::process::id(), p.file_stem().unwrap().to_string_lossy()));
+        let out = std::env::temp_dir().join(format!("neoxe-fig-assets-{}-{}.fig", std::process::id(), p.file_stem().unwrap().to_string_lossy()));
         let r = run(&mut s, "file.export", json!({"format": "fig", "path": out.to_string_lossy()}));
         let warnings = r["warnings"].to_string();
         assert!(!warnings.contains("variable") && !warnings.contains("style"), "{}: {warnings}", p.display());
@@ -202,7 +202,7 @@ fn nested_instances_of_variants_link_to_their_mains_layers() {
     let nested = s.doc().unwrap().node(neoxe_doc::NodeId(second)).unwrap().children[0].0;
     run(&mut s, "instance.swap", json!({"ids": [nested], "component": dusk}));
     let before = outline(s.doc().unwrap());
-    let path = std::env::temp_dir().join(format!("figcraft-fig-nested-{}.fig", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-fig-nested-{}.fig", std::process::id()));
     run(&mut s, "file.export", json!({"format": "fig", "path": path.to_string_lossy()}));
     let r = run(&mut s, "file.open", json!({"path": path.to_string_lossy()}));
     assert_eq!(r["warnings"], json!([]));

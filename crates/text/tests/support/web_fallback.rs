@@ -1,6 +1,6 @@
 //! Exercise shaping with the actual default web catalog, without desktop font fallbacks.
 
-use super::{craft_fonts, pack_font};
+use super::{manifest_fonts, pack_font};
 
 #[path = "../../src/embedded.rs"]
 mod embedded;
@@ -10,15 +10,15 @@ use neoxe_text::fontdb::{Face, FontBytes};
 /// when the requested font is unavailable and system-font discovery is disabled.
 #[test]
 fn default_web_fonts_render_persian_and_arabic_without_system_fonts() {
-    let Some(dir) = std::env::var_os("CRAFT_FONTS_DIR").map(std::path::PathBuf::from).filter(|p| p.join("fonts/manifest.txt").is_file()) else {
-        eprintln!("craft-fonts is absent; build-policy fixtures still run, real-font shaping skipped");
+    let Some(dir) = std::env::var_os("NEOXE_FONTS_DIR").map(std::path::PathBuf::from).filter(|p| p.join("fonts/manifest.txt").is_file()) else {
+        eprintln!("fonts is absent; build-policy fixtures still run, real-font shaping skipped");
         return;
     };
     // Check source availability independently of the web filter under test. Otherwise removing
     // Arabic from that filter would skip this regression instead of reproducing the boxes.
     if [("Inter", "Regular"), ("Inter", "SemiBold"), ("Noto Sans Georgian", "Regular"), ("Noto Sans Arabic", "Regular")]
         .iter()
-        .any(|(family, style)| !neoxe_text::CRAFT_FONTS.iter().any(|font| font.family == *family && font.style == *style))
+        .any(|(family, style)| !neoxe_text::EMBEDDED_FONTS.iter().any(|font| font.family == *family && font.style == *style))
     {
         eprintln!("complete release font catalog is absent; build-policy fixtures still run, real-font shaping skipped");
         return;
@@ -27,7 +27,7 @@ fn default_web_fonts_render_persian_and_arabic_without_system_fonts() {
     let mut faces = Vec::new();
     for manifest in ["fonts/latin-manifest.txt", "fonts/manifest.txt"] {
         if dir.join(manifest).is_file() {
-            faces.extend(craft_fonts(&dir, manifest, true, false, &[], &[], None).unwrap().faces);
+            faces.extend(manifest_fonts(&dir, manifest, true, false, &[], &[], None).unwrap().faces);
         }
     }
 
@@ -41,7 +41,7 @@ fn default_web_fonts_render_persian_and_arabic_without_system_fonts() {
         let mut db = neoxe_text::db().write().unwrap();
         *db = neoxe_text::FontDb::default();
         for (family, style) in faces {
-            let font = neoxe_text::CRAFT_FONTS.iter().find(|f| f.family == family && f.style == style).expect("manifest face is embedded");
+            let font = neoxe_text::EMBEDDED_FONTS.iter().find(|f| f.family == family && f.style == style).expect("manifest face is embedded");
             // Run the build-time compressor and the exact WASM decoder before shaping.
             let source = packed_dir.0.join("face.ttf");
             std::fs::write(&source, font.bytes).unwrap();

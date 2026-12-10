@@ -96,7 +96,7 @@ const GHOST_MAX_SIDE: usize = 2048;
 /// adjustments and colour profile are cropped.
 fn ghost_texture(ctx: &egui::Context, doc: &neoxe_doc::Document, img: &ImagePaint) -> Option<(egui::TextureId, f64, f64)> {
     type Entry = std::sync::Arc<(String, neoxe_color::ImageFilters, neoxe_color::ColorProfile, egui::TextureHandle, f64, f64)>;
-    let id = Id::unique("figcraft_crop_ghost");
+    let id = Id::unique("neoxe_crop_ghost");
     if let Some(e) = ctx.data(|d| d.get_temp::<Entry>(id))
         && e.0 == img.image
         && e.1 == img.filters
@@ -196,7 +196,7 @@ fn on_resize_handle(app: &FigApp, pos: Pos2) -> bool {
 
 /// Stable egui id for handle dragging.
 fn drag_id() -> Id {
-    Id::unique("figcraft_handle_drag")
+    Id::unique("neoxe_handle_drag")
 }
 
 /// Whether a gradient handle or stop on the canvas is being dragged, the press that starts it

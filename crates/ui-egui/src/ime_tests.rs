@@ -63,7 +63,7 @@ fn text_layer(s: &mut Session, text: &str) -> NodeId {
 
 #[test]
 fn pinyin_composes_inline_and_commits_once_with_the_ime_on_every_frame() {
-    // The text is measured with a font: without craft-fonts a system one, scanned here rather than
+    // The text is measured with a font: without bundled fonts a system one, scanned here rather than
     // by whichever test happens to run first (#333).
     neoxe_text::scan_system_fonts();
     let mut s = Session::new();
@@ -477,7 +477,7 @@ fn ime_context_state_is_scoped_per_viewport() {
     app.canvas.rect = Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
     let ctx = egui::Context::default();
     ctx.set_embed_viewports(false);
-    let aux = egui::ViewportId::from_hash_of("figcraft-ime-aux");
+    let aux = egui::ViewportId::from_hash_of("neoxe-ime-aux");
 
     let mut raw = RawInput { viewport_id: egui::ViewportId::ROOT, ..Default::default() };
     raw.viewports.entry(egui::ViewportId::ROOT).or_default();

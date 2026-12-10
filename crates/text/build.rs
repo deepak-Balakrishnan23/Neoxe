@@ -1,8 +1,7 @@
-//! Embeds the optional craft-fonts build input (`CRAFT_FONTS_DIR`): both `fonts/manifest.txt` and the
+//! Embeds the optional bundled fonts build input (`NEOXE_FONTS_DIR`): both `fonts/manifest.txt` and the
 //! opt-in Latin presentation fonts in `fonts/latin-manifest.txt` (Inter, Roboto, …). Unset or missing,
-//! `CRAFT_FONTS` is empty and native apps use system fonts. Required web releases enforce Inter
+//! `EMBEDDED_FONTS` is empty and native apps use system fonts. Required web releases enforce Inter
 //! Regular/SemiBold, Noto Sans Georgian Regular and Noto Sans Arabic Regular after filtering.
-//! Recipe: craft-fonts `docs/integration.md`.
 //! Noto Sans CJK only with `NEOXE_EMBED_CJK` set (the web build's only way to show CJK UI text).
 //! Noto Sans Arabic is included by default so Persian and Arabic remain readable without local fonts
 //! (#1902). Other scripts' faces (Hebrew, Thai, Devanagari…) stay out of web builds unless
@@ -12,18 +11,18 @@
 use std::fmt::Write as _;
 use std::path::PathBuf;
 
-/// Font build script: emit `craft_fonts.rs` from `input_fonts`, passing the
-/// `CRAFT_FONTS_DIR`, `CRAFT_FONTS_REQUIRED`, wasm target, `NEOXE_EMBED_CJK`, `NEOXE_EMBED_SCRIPTS` and
+/// Font build script: emit `embedded_fonts.rs` from `input_fonts`, passing the
+/// `NEOXE_FONTS_DIR`, `NEOXE_FONTS_REQUIRED`, wasm target, `NEOXE_EMBED_CJK`, `NEOXE_EMBED_SCRIPTS` and
 /// `NEOXE_WEB_FONTS` inputs;
 /// report generation and write failures with `cargo::error`.
 fn main() {
-    println!("cargo::rerun-if-env-changed=CRAFT_FONTS_DIR");
-    println!("cargo::rerun-if-env-changed=CRAFT_FONTS_REQUIRED");
+    println!("cargo::rerun-if-env-changed=NEOXE_FONTS_DIR");
+    println!("cargo::rerun-if-env-changed=NEOXE_FONTS_REQUIRED");
     println!("cargo::rerun-if-env-changed=NEOXE_EMBED_CJK");
     println!("cargo::rerun-if-env-changed=NEOXE_EMBED_SCRIPTS");
     println!("cargo::rerun-if-env-changed=NEOXE_WEB_FONTS");
-    let dir = std::env::var_os("CRAFT_FONTS_DIR").map(PathBuf::from);
-    let required = std::env::var_os("CRAFT_FONTS_REQUIRED").is_some();
+    let dir = std::env::var_os("NEOXE_FONTS_DIR").map(PathBuf::from);
+    let required = std::env::var_os("NEOXE_FONTS_REQUIRED").is_some();
     let wasm = std::env::var("CARGO_CFG_TARGET_ARCH").is_ok_and(|a| a == "wasm32");
     let embed_cjk = std::env::var_os("NEOXE_EMBED_CJK").is_some();
     let embed_scripts = scripts_from(std::env::var("NEOXE_EMBED_SCRIPTS").ok().as_deref());
@@ -36,7 +35,7 @@ fn main() {
             String::new()
         }
     };
-    let out = out_dir.join("craft_fonts.rs");
+    let out = out_dir.join("embedded_fonts.rs");
     if let Err(e) = std::fs::write(&out, catalog_source(&entries, wasm)) {
         println!("cargo::error=writing {}: {e}", out.display());
     }
@@ -48,15 +47,15 @@ fn catalog_source(entries: &str, wasm: bool) -> String {
     // size budget. Each face is restored once, byte-for-byte, before the existing font consumers.
     let mut src = if wasm {
         String::from(
-            "pub static CRAFT_FONTS: std::sync::LazyLock<Vec<CraftFont>> = std::sync::LazyLock::new(|| {\n    static PACKED: &[(&str, &str, &crate::embedded::PackedFont)] = &[\n",
+            "pub static EMBEDDED_FONTS: std::sync::LazyLock<Vec<EmbeddedFont>> = std::sync::LazyLock::new(|| {\n    static PACKED: &[(&str, &str, &crate::embedded::PackedFont)] = &[\n",
         )
     } else {
-        String::from("pub static CRAFT_FONTS: &[CraftFont] = &[\n")
+        String::from("pub static EMBEDDED_FONTS: &[EmbeddedFont] = &[\n")
     };
     src.push_str(entries);
     src.push_str("];\n");
     if wasm {
-        src.push_str("    PACKED.iter().filter_map(|(family, style, font)| Some(CraftFont { family, style, bytes: font.data(family, style)? })).collect()\n});\n");
+        src.push_str("    PACKED.iter().filter_map(|(family, style, font)| Some(EmbeddedFont { family, style, bytes: font.data(family, style)? })).collect()\n});\n");
     }
     src
 }
@@ -91,9 +90,9 @@ fn input_fonts(
 ) -> Result<String, String> {
     let Some(dir) = dir else {
         for family in web_fonts {
-            println!("cargo::warning=NEOXE_WEB_FONTS: {family:?} isn't embedded: this build has no craft-fonts");
+            println!("cargo::warning=NEOXE_WEB_FONTS: {family:?} isn't embedded: this build has no bundled fonts");
         }
-        return if required { Err("CRAFT_FONTS_REQUIRED is set but CRAFT_FONTS_DIR is missing".into()) } else { Ok(String::new()) };
+        return if required { Err("NEOXE_FONTS_REQUIRED is set but NEOXE_FONTS_DIR is missing".into()) } else { Ok(String::new()) };
     };
     let mut out = String::new();
     let mut faces = Vec::new();
@@ -104,24 +103,24 @@ fn input_fonts(
             watch(&path);
             continue;
         }
-        match craft_fonts(dir, manifest, wasm, embed_cjk, embed_scripts, web_fonts, packed_dir) {
+        match manifest_fonts(dir, manifest, wasm, embed_cjk, embed_scripts, web_fonts, packed_dir) {
             Ok(catalog) => {
                 loaded = true;
                 out.push_str(&catalog.entries);
                 faces.extend(catalog.faces);
             }
-            Err(e) if required => return Err(format!("CRAFT_FONTS_DIR={}: {e}", dir.display())),
-            Err(e) => println!("cargo::warning=craft-fonts {manifest} skipped: CRAFT_FONTS_DIR={}: {e}", dir.display()),
+            Err(e) if required => return Err(format!("NEOXE_FONTS_DIR={}: {e}", dir.display())),
+            Err(e) => println!("cargo::warning=bundled fonts {manifest} skipped: NEOXE_FONTS_DIR={}: {e}", dir.display()),
         }
     }
-    let why = if loaded { "no manifest row was kept for it (misspelt? CJK also needs NEOXE_EMBED_CJK)" } else { "no craft-fonts manifest was read" };
+    let why = if loaded { "no manifest row was kept for it (misspelt? CJK also needs NEOXE_EMBED_CJK)" } else { "no bundled fonts manifest was read" };
     for family in not_embedded(web_fonts, &faces) {
         println!("cargo::warning=NEOXE_WEB_FONTS: {family:?} isn't embedded: {why}");
     }
     if required && wasm {
         for (family, style) in [("Inter", "Regular"), ("Inter", "SemiBold"), ("Noto Sans Georgian", "Regular"), ("Noto Sans Arabic", "Regular")] {
             if !faces.iter().any(|(f, s)| f == family && s == style) {
-                return Err(format!("required web font missing: {family} {style}; CRAFT_FONTS_DIR must include both Latin and core release faces"));
+                return Err(format!("required web font missing: {family} {style}; NEOXE_FONTS_DIR must include both Latin and core release faces"));
             }
         }
     }
@@ -132,8 +131,8 @@ fn input_fonts(
 ///
 /// Cargo takes a watched path that doesn't exist as changed on every build, and then rebuilds this
 /// crate and every crate that depends on it each time. So a missing manifest is never watched
-/// itself: its folder is, when there is one (a craft-fonts checkout without the Latin manifest).
-/// With no craft-fonts at all there is nothing to watch, so the build can't notice it arriving:
+/// itself: its folder is, when there is one (a bundled fonts checkout without the Latin manifest).
+/// With no bundled fonts at all there is nothing to watch, so the build can't notice it arriving:
 /// rebuild this crate after adding a previously absent checkout.
 fn watch(manifest: &std::path::Path) {
     let watched = if manifest.exists() { Some(manifest) } else { manifest.parent().filter(|folder| folder.is_dir()) };
@@ -147,11 +146,11 @@ struct Catalog {
     faces: Vec<(String, String)>,
 }
 
-/// Parse a font manifest of `family | style | file | scripts` rows into `CraftFont`
+/// Parse a font manifest of `family | style | file | scripts` rows into `EmbeddedFont`
 /// entries: skip Adobe-authored families, skip CJK unless requested, keep the web catalog
 /// to its budgeted families (plus the faces of the scripts in `embed_scripts` and the families `web_fonts`
 /// adds), canonicalize and watch each face, and emit `include_bytes!` items.
-fn craft_fonts(
+fn manifest_fonts(
     dir: &std::path::Path,
     manifest_rel: &str,
     wasm: bool,
@@ -202,7 +201,7 @@ fn craft_fonts(
             );
         } else {
             let _ =
-                writeln!(out, "    CraftFont {{ family: {family:?}, style: {style:?}, bytes: include_bytes!({:?}) }},", path.display().to_string());
+                writeln!(out, "    EmbeddedFont {{ family: {family:?}, style: {style:?}, bytes: include_bytes!({:?}) }},", path.display().to_string());
         }
     }
     Ok(Catalog { entries: out, faces })
@@ -295,13 +294,13 @@ mod tests {
     #[test]
     fn web_catalog_packs_fonts_and_native_keeps_original_bytes() {
         let f = Fixture::new();
-        let web = craft_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &[], Some(&f.0)).unwrap();
+        let web = manifest_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &[], Some(&f.0)).unwrap();
         assert_eq!(web.entries.matches("PackedFont::new").count(), 2);
         let path = f.0.join("fonts/face.ttf").canonicalize().unwrap();
         let (packed, len) = pack_font(&path, &f.0).unwrap();
         assert!(web.entries.contains(&packed.display().to_string()));
         assert_eq!(len, std::fs::read(&path).unwrap().len());
-        let native = craft_fonts(&f.0, "fonts/manifest.txt", false, false, &[], &[], Some(&f.0)).unwrap();
+        let native = manifest_fonts(&f.0, "fonts/manifest.txt", false, false, &[], &[], Some(&f.0)).unwrap();
         assert!(native.entries.contains(&path.display().to_string()));
         assert!(!native.entries.contains("PackedFont"));
     }
@@ -313,9 +312,9 @@ mod tests {
     fn restored_latin_catalog_preserves_permitted_native_faces_and_web_budget() {
         let f = Fixture::new();
         std::fs::write(f.0.join("fonts/latin-manifest.txt"), include_str!("tests/fixtures/latin-families.txt")).unwrap();
-        let native = craft_fonts(&f.0, "fonts/latin-manifest.txt", false, false, &[], &[], None).unwrap();
+        let native = manifest_fonts(&f.0, "fonts/latin-manifest.txt", false, false, &[], &[], None).unwrap();
         assert_eq!(native.faces.len(), 43, "all prior permitted presentation faces remain available");
-        let web = craft_fonts(&f.0, "fonts/latin-manifest.txt", true, false, &[], &[], None).unwrap();
+        let web = manifest_fonts(&f.0, "fonts/latin-manifest.txt", true, false, &[], &[], None).unwrap();
         assert_eq!(web.faces.len(), 4, "the web catalog keeps only the four Inter faces");
         for catalog in [&native, &web] {
             assert!(!catalog.entries.contains("Source Sans 3"));
@@ -342,7 +341,7 @@ mod tests {
         let f = Fixture::new();
         f.manifest("latin-manifest.txt", &[("Inter", "Regular"), ("Inter", "SemiBold")]);
         let entries = input_fonts(Some(&f.0), true, true, false, &[], &[], None).unwrap();
-        assert_eq!(entries.matches("CraftFont {").count(), 4);
+        assert_eq!(entries.matches("EmbeddedFont {").count(), 4);
         assert!(entries.contains("family: \"Inter\""));
         assert!(entries.contains("family: \"Noto Sans Georgian\""));
         assert!(entries.contains("family: \"Noto Sans Arabic\""));
@@ -356,7 +355,7 @@ mod tests {
     fn optional_and_native_inputs_keep_their_existing_policy() {
         let f = Fixture::new();
         assert!(input_fonts(None, true, false, false, &[], &[], None).unwrap().is_empty());
-        assert!(input_fonts(None, true, true, false, &[], &[], None).unwrap_err().contains("CRAFT_FONTS_DIR is missing"));
+        assert!(input_fonts(None, true, true, false, &[], &[], None).unwrap_err().contains("NEOXE_FONTS_DIR is missing"));
         assert!(input_fonts(Some(&f.0), true, false, false, &[], &[], None).unwrap().contains("Noto Sans Georgian"));
         assert!(input_fonts(Some(&f.0), false, true, false, &[], &[], None).unwrap().contains("Noto Sans Georgian"));
     }
@@ -409,15 +408,15 @@ mod tests {
         )
         .unwrap();
         let families = |c: &Catalog| c.faces.iter().map(|(f, _)| f.clone()).collect::<Vec<String>>();
-        let web = craft_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &[], None).unwrap();
+        let web = manifest_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &[], None).unwrap();
         assert_eq!(families(&web), ["Noto Sans Georgian", "Noto Sans Arabic"], "the default web script fallbacks");
-        let arabic = craft_fonts(&f.0, "fonts/manifest.txt", true, false, &["Arab".to_string()], &[], None).unwrap();
+        let arabic = manifest_fonts(&f.0, "fonts/manifest.txt", true, false, &["Arab".to_string()], &[], None).unwrap();
         assert_eq!(families(&arabic), ["Noto Sans Georgian", "Noto Sans Arabic"]);
         // Several tags, any case, spaces, and a tag among a face's several scripts.
-        let more = craft_fonts(&f.0, "fonts/manifest.txt", true, false, &scripts_from(Some(" hebr, LATN ")), &[], None).unwrap();
+        let more = manifest_fonts(&f.0, "fonts/manifest.txt", true, false, &scripts_from(Some(" hebr, LATN ")), &[], None).unwrap();
         assert_eq!(families(&more), ["Noto Sans Georgian", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Symbols"]);
         // Native builds keep every face whatever the variable says.
-        assert_eq!(craft_fonts(&f.0, "fonts/manifest.txt", false, false, &[], &[], None).unwrap().faces.len(), 4);
+        assert_eq!(manifest_fonts(&f.0, "fonts/manifest.txt", false, false, &[], &[], None).unwrap().faces.len(), 4);
         // The variable reaches the catalog through `input_fonts`.
         assert!(input_fonts(Some(&f.0), true, false, false, &["Arab".into()], &[], None).unwrap().contains("Noto Sans Arabic"));
         assert!(input_fonts(Some(&f.0), true, false, false, &[], &[], None).unwrap().contains("Noto Sans Arabic"));
@@ -434,14 +433,14 @@ mod tests {
         let named = web_fonts(" Noto Sans Thai, ,Noto Sans Thia ");
         assert_eq!(named, ["Noto Sans Thai", "Noto Sans Thia"]);
         let families = |c: &Catalog| c.faces.iter().map(|(family, _)| family.clone()).collect::<Vec<_>>();
-        let web = craft_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &named, None).unwrap();
+        let web = manifest_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &named, None).unwrap();
         assert_eq!(families(&web), ["Noto Sans Georgian", "Noto Sans Thai"], "the named family joins; the others stay out");
         assert_eq!(
-            families(&craft_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &[], None).unwrap()),
+            families(&manifest_fonts(&f.0, "fonts/manifest.txt", true, false, &[], &[], None).unwrap()),
             ["Noto Sans Georgian"],
             "unset: as before"
         );
-        assert_eq!(craft_fonts(&f.0, "fonts/manifest.txt", false, false, &[], &[], None).unwrap().faces.len(), 3, "native builds embed every family");
+        assert_eq!(manifest_fonts(&f.0, "fonts/manifest.txt", false, false, &[], &[], None).unwrap().faces.len(), 3, "native builds embed every family");
         assert_eq!(not_embedded(&named, &web.faces), ["Noto Sans Thia"], "a misspelt family is reported");
         assert!(input_fonts(Some(&f.0), true, false, false, &[], &named, None).unwrap().contains("family: \"Noto Sans Thai\""));
     }

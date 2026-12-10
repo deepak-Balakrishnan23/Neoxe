@@ -16,7 +16,7 @@
 //! screen while maximized stays maximized, and winit then keeps its client area inside the work
 //! area, leaving a black band where the taskbar was; the step un-maximizes it (#2941).
 //!
-//! The same fix is in DesignCraft (#2139) and PhotoCraft (#2401). The long-term fix is in winit
+//! The long-term fix is in winit
 //! (storytold/winit#17); this module goes when the pinned winit has it.
 //!
 //! The Windows calls go through safe `winsafe` wrappers (the workspace forbids `unsafe`). Which

@@ -82,7 +82,7 @@ if [[ "$FLATPAK_ID" != "$APP_ID" ]]; then
   rm -rf "$WORK/stage/share/icons/hicolor"
   install -Dm644 "$NIGHTLY_ICON" \
     "$WORK/stage/share/icons/hicolor/256x256/apps/$FLATPAK_ID.png"
-  sed -e "s|ai\.storyteller\.figcraft|$FLATPAK_ID|g" \
+  sed -e "s|com\.neoxe\.app|$FLATPAK_ID|g" \
       -e "s|^command: neoxe$|command: neoxe-nightly|" \
       -e "s|^      - install -Dm644 share/mime/packages/.*$||" \
       -e "s|^      - install -Dm755 bin/neoxe /app/bin/neoxe$|      - install -Dm755 bin/neoxe /app/bin/neoxe\n      - install -Dm755 bin/neoxe-nightly /app/bin/neoxe-nightly|" \

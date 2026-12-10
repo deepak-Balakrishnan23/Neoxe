@@ -35,7 +35,7 @@ fn toast(app: &FigApp) -> String {
 
 #[test]
 fn an_ios_layout_writes_its_image_set_into_the_folder_picked() {
-    let dir = std::env::temp_dir().join(format!("figcraft-layout-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-layout-ui-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut s = Session::new();
     let ids = rectangles(&mut s, 1);

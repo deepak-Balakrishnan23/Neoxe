@@ -315,9 +315,9 @@ fn closing_a_tab_with_unsaved_changes_asks() {
 /// where with Save as first and the tab stays open until it is saved.
 #[test]
 fn save_in_the_tab_question_saves_then_closes() {
-    let dir = std::env::temp_dir().join(format!("figcraft-tab-close-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-tab-close-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("kept.figcraft");
+    let path = dir.join("kept.neoxe");
     let mut u = Ui::new(TitleBar::Custom);
     u.app.session.execute("file.new", &json!({})).unwrap();
     u.app.session.execute("doc.switch", &json!({"index": 0})).unwrap();

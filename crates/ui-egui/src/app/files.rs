@@ -12,9 +12,8 @@ impl FigApp {
             return;
         }
         let Ok(name) = self.session.doc().map(|d| d.name.clone()) else { return };
-        // `.figcraft` stays offered, so a file can still be written under the name an older build
-        // opens; a Save As with no extension typed takes the new one.
-        let filter = [neoxe_format::DOC_EXT, neoxe_format::LEGACY_DOC_EXT, "fig"];
+        // A Save As with no extension typed takes `.neoxe`.
+        let filter = [neoxe_format::DOC_EXT, "fig"];
         self.pick_save(i18n::tr("Save as"), &format!("{name}.{}", neoxe_format::DOC_EXT), &filter, |app, mut p| {
             if p.extension().is_none_or(OsStr::is_empty) {
                 if !p.set_extension(neoxe_format::DOC_EXT) {
@@ -148,7 +147,7 @@ impl FigApp {
             &["png", "jpg", "jpeg", "webp", "gif", "tif", "tiff", "heic", "heif", "avif"]
         } else {
             &[
-                "penpot", "svg", "png", "jpg", "jpeg", "webp", "gif", "tif", "tiff", "heic", "heif", "avif", "neoxe", "figcraft", "fig", "jam",
+                "penpot", "svg", "png", "jpg", "jpeg", "webp", "gif", "tif", "tiff", "heic", "heif", "avif", "neoxe", "fig", "jam",
                 "sketch", "xd",
             ]
         };
@@ -340,7 +339,7 @@ impl FigApp {
                             let bytes = file.encode();
                             (file, bytes)
                         };
-                        match std::thread::Builder::new().name("figcraft-save".into()).stack_size(neoxe_render::RENDER_STACK).spawn(encode) {
+                        match std::thread::Builder::new().name("neoxe-save".into()).stack_size(neoxe_render::RENDER_STACK).spawn(encode) {
                             Ok(h) => self.ui.auto_saving.push((uid, h)),
                             Err(e) => {
                                 failed.get_or_insert(e.to_string());

@@ -697,7 +697,7 @@ impl Worker {
         let watchdog_busy = previewing.clone();
         let (late_tx, late_rx) = std::sync::mpsc::channel::<(u64, u64, NodeId, View)>();
         let (preview_tx, preview_ctx) = (done_tx.clone(), ctx.clone());
-        let watchdog = std::thread::Builder::new().name("figcraft-render-preview".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
+        let watchdog = std::thread::Builder::new().name("neoxe-render-preview".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
             let mut retained = Retained::default();
             let after = std::time::Duration::from_secs_f64(PREVIEW_AFTER_MS / 1000.0);
             while let Ok((mut seq, mut job, mut started)) = watched.recv() {
@@ -741,7 +741,7 @@ impl Worker {
         let surround_done = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let (asked, surrounded) = (surround_asked.clone(), surround_done.clone());
         let surrounding =
-            std::thread::Builder::new().name("figcraft-render-surround".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
+            std::thread::Builder::new().name("neoxe-render-surround".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
                 let mut surround = Surround::default();
                 while let Ok((mut seq, mut job)) = around.recv() {
                     while let Ok(newer) = around.try_recv() {

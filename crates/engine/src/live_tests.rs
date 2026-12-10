@@ -116,7 +116,7 @@ impl LiveLink for Mock {
 
 #[test]
 fn confined_headless_session_may_reach_only_an_explicitly_allowed_server() {
-    let dir = std::env::temp_dir().join(format!("figcraft-join-allow-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-join-allow-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let roots = Arc::new(
         crate::file_access::Roots::new(&[], &[dir.to_string_lossy().into_owned()])

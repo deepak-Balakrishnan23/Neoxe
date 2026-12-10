@@ -7,7 +7,7 @@ use crate::Session;
 use crate::components::tests::ex;
 use crate::plugins_tests::{OnRefusal, install, manifest, script};
 
-const SECRET: &str = "/home/someone/private/clients/acme.figcraft";
+const SECRET: &str = "/home/someone/private/clients/acme.neoxe";
 
 fn two_files() -> Session {
     let mut s = Session::new();
@@ -67,7 +67,7 @@ fn a_plugin_gets_library_names_but_not_their_links() {
 
 #[test]
 fn a_plugin_gets_a_fixed_message_for_library_update_failures() {
-    const LINK: &str = "/home/someone/private/kits/kit.figcraft";
+    const LINK: &str = "/home/someone/private/kits/kit.neoxe";
     let mut s = Session::new();
     s.doc_mut().unwrap().libraries_mut().enabled.push(neoxe_doc::LibraryLink {
         id: "lib".into(),

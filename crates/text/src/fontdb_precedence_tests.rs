@@ -53,7 +53,7 @@ fn a_built_in_face_wins_over_an_installed_one_and_a_loaded_one_over_both() {
 #[test]
 fn an_installed_style_is_discovered_without_overriding_the_built_in_face() {
     let bytes = stand_in();
-    let dir = std::env::temp_dir().join(format!("figcraft-precedence-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-precedence-{}", std::process::id()));
     std::fs::create_dir_all(&dir).expect("temp dir");
     let path = dir.join("BrandSans-Regular.ttf");
     std::fs::write(&path, bytes).expect("font file");

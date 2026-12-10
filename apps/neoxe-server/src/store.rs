@@ -11,7 +11,7 @@
 //!                                link's token (see `team`)
 //! <data>/files/<id>/snapshot.bin the session state at the last compaction
 //! <data>/files/<id>/log.bin      what changed since (see `disk`)
-//! <data>/files/<id>/library-<version>.bin  its team library, when one was published (a `.figcraft`
+//! <data>/files/<id>/library-<version>.bin  its team library, when one was published (a `.neoxe`
 //!                                archive; `library.bin` from servers before versioned names)
 //! <data>/files/<id>/usage.json   how other files use that library, as their apps report it
 //! <data>/files/<id>/actions.json its components' insertions and detachments week by week

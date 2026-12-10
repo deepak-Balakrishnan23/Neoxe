@@ -1,4 +1,4 @@
-//! Ruler guides in `.figcraft` files: a reopened page keeps its guides, and files saved with a
+//! Ruler guides in `.neoxe` files: a reopened page keeps its guides, and files saved with a
 //! page's guides written twice open again (#1476).
 
 use neoxe_doc::{Document, Guide, NodeKind};

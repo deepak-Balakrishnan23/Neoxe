@@ -142,13 +142,13 @@ impl Run {
 
 /// A folder of saved files named `names`, and a session with them open.
 fn open_files(test: &str, names: &[&str]) -> (std::path::PathBuf, Session, Vec<String>) {
-    let dir = std::env::temp_dir().join(format!("figcraft-ui-restore-{test}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-ui-restore-{test}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let mut s = Session::empty();
     let mut paths = Vec::new();
     for n in names {
-        let path = dir.join(format!("{n}.figcraft")).to_string_lossy().into_owned();
+        let path = dir.join(format!("{n}.neoxe")).to_string_lossy().into_owned();
         s.execute("file.new", &json!({"name": n})).unwrap();
         s.execute("file.saveAs", &json!({"path": path})).unwrap();
         paths.push(path);

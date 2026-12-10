@@ -30,8 +30,7 @@ pub struct Desktop {
     no_cursor_theme: bool,
 }
 
-/// The settings folder's name in the platform folder, as it always was (the suite keeps existing
-/// folder names), and craft-settings' app id: `NEOXE_CONFIG_DIR` names another folder.
+/// The settings folder's name in the platform folder, and craft-settings' app id: `NEOXE_CONFIG_DIR` names another folder.
 const APP_ID: &str = "NeoXe";
 
 /// Where the preferences, recovery copies and installed plugins live ([`settings_dir`]), or the
@@ -60,7 +59,7 @@ fn platform_dir() -> Option<PathBuf> {
     base
 }
 
-/// The settings folder by the suite's rules (craft-settings), from what `probe` sees:
+/// The settings folder by craft-settings' rules, from what `probe` sees:
 /// `NEOXE_CONFIG_DIR` (set but empty: none, nothing read or written); a `portable` file next
 /// to the executable (next to the `.app` on macOS), which puts them in `config/` beside it; else
 /// `NeoXe` in the platform folder, where they always were. A portable folder without
@@ -141,7 +140,7 @@ impl Desktop {
     /// changes (an idle window draws no frames). Elsewhere this does nothing.
     pub fn follow_system_dark(&self, wake: impl Fn() + Send + 'static) {
         #[cfg(all(unix, not(target_os = "macos")))]
-        if let Err(e) = std::thread::Builder::new().name("figcraft-theme".into()).spawn({
+        if let Err(e) = std::thread::Builder::new().name("neoxe-theme".into()).spawn({
             let dark = self.dark.clone();
             move || watch_system_dark(&dark, &wake)
         }) {
@@ -299,46 +298,6 @@ fn watch_system_dark(dark: &AtomicU8, wake: &dyn Fn()) {
     }
 }
 
-/// The command that opens `file` in PhotoCraft: the program `CRAFT_PHOTOCRAFT_BIN` names (the
-/// suite's override), else the one its installer registered (Windows), its app bundle (macOS) or
-/// `photocraft` on the `PATH`. `None` when it isn't installed.
-fn photocraft_command(file: &Path) -> Option<std::process::Command> {
-    let program = match std::env::var_os("CRAFT_PHOTOCRAFT_BIN") {
-        Some(bin) => PathBuf::from(bin),
-        #[cfg(windows)]
-        None => {
-            use winsafe::{HKEY, RegistryValue, co};
-            let key = r"Applications\photocraft.exe\shell\open\command";
-            let RegistryValue::Sz(open) = HKEY::CLASSES_ROOT.RegGetValue(Some(key), None, co::RRF::RT_REG_SZ).ok()? else { return None };
-            PathBuf::from(registered_program(&open)?)
-        }
-        #[cfg(target_os = "macos")]
-        None => {
-            let home = std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Applications"));
-            let app = [Some(PathBuf::from("/Applications")), home].into_iter().flatten().map(|d| d.join("PhotoCraft.app")).find(|a| a.is_dir())?;
-            let mut c = std::process::Command::new("open");
-            c.arg("-a").arg(app).arg(file);
-            return Some(c);
-        }
-        #[cfg(not(any(windows, target_os = "macos")))]
-        None => PathBuf::from("photocraft"),
-    };
-    let mut c = std::process::Command::new(program);
-    c.arg(file);
-    Some(c)
-}
-
-/// The program of a registered open command (`"C:\…\photocraft.exe" "%1"`).
-#[cfg(any(test, windows))]
-fn registered_program(command: &str) -> Option<&str> {
-    let command = command.trim_start();
-    let program = match command.strip_prefix('"') {
-        Some(quoted) => quoted.split('"').next()?,
-        None => command.split_whitespace().next()?,
-    };
-    (!program.is_empty()).then_some(program)
-}
-
 /// Show `path` in the file manager, off this thread: the desktop may be slow to answer and the
 /// file manager keeps running.
 fn reveal(path: &Path) -> std::io::Result<()> {
@@ -348,7 +307,7 @@ fn reveal(path: &Path) -> std::io::Result<()> {
             log::warn!("show in folder: {}: {e}", path.display());
         }
     };
-    std::thread::Builder::new().name("figcraft-reveal".into()).spawn(show).map(|_| ())
+    std::thread::Builder::new().name("neoxe-reveal".into()).spawn(show).map(|_| ())
 }
 
 /// `path` selected in Finder and Explorer, and through the desktop portal where there is one;
@@ -610,8 +569,8 @@ fn clipboard_text(read: Result<String, arboard::Error>) -> Result<Option<String>
 
 /// Native Save as filters; other callers keep their existing combined filter.
 fn save_filters<'a>(exts: &'a [&'a str]) -> Vec<(&'static str, &'a [&'a str])> {
-    if exts == [neoxe_format::DOC_EXT, neoxe_format::LEGACY_DOC_EXT, "fig"] {
-        vec![("NeoXe (.neoxe, .figcraft)", &exts[..2]), (neoxe_ui_egui::i18n::tr(".fig (experimental)"), &exts[2..])]
+    if exts == [neoxe_format::DOC_EXT, "fig"] {
+        vec![("NeoXe (.neoxe)", &exts[..1]), (neoxe_ui_egui::i18n::tr(".fig (experimental)"), &exts[1..])]
     } else {
         vec![("File", exts)]
     }
@@ -740,26 +699,6 @@ impl Services for Desktop {
     fn open_url(&mut self, url: &str) {
         let _ = webbrowser::open(url);
     }
-    fn open_in_photocraft(&mut self, path: &Path) -> bool {
-        let Some(mut command) = photocraft_command(path) else { return false };
-        match command.spawn() {
-            // Waited for off this thread so it leaves no zombie; PhotoCraft keeps running. A failure
-            // after the start (macOS `open` refusing the bundle) can only be logged: the bundle was
-            // found, so it is rare.
-            Ok(mut child) => std::thread::Builder::new()
-                .name("figcraft-photocraft".into())
-                .spawn(move || match child.wait() {
-                    Ok(status) if !status.success() => log::warn!("edit in PhotoCraft: the launcher ended with {status}"),
-                    Err(e) => log::warn!("edit in PhotoCraft: {e}"),
-                    Ok(_) => {}
-                })
-                .is_ok(),
-            Err(e) => {
-                log::info!("edit in PhotoCraft: can't start it: {e}");
-                false
-            }
-        }
-    }
     fn reveal_path(&mut self, path: &Path) {
         if let Err(e) = reveal(path) {
             log::warn!("show in folder: {}: {e}", path.display());
@@ -820,22 +759,10 @@ mod reveal_tests {
     use std::cell::Cell;
     use std::io::Read;
 
-    use super::{registered_program, shown_by_portal};
-
-    /// Edit in PhotoCraft starts the program its installer registered to open files.
-    #[test]
-    fn the_registered_open_command_names_its_program() {
-        assert_eq!(
-            registered_program(r#""C:\Program Files\ArtCraft\PhotoCraft\photocraft.exe" "%1""#),
-            Some(r"C:\Program Files\ArtCraft\PhotoCraft\photocraft.exe")
-        );
-        assert_eq!(registered_program(r"C:\Tools\photocraft.exe %1"), Some(r"C:\Tools\photocraft.exe"));
-        assert_eq!(registered_program(r#""" "%1""#), None);
-        assert_eq!(registered_program("  "), None);
-    }
+    use super::shown_by_portal;
 
     fn folder(name: &str) -> std::path::PathBuf {
-        let dir = std::env::temp_dir().join(format!("figcraft-reveal-{name}-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-reveal-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
     }
@@ -903,16 +830,16 @@ mod save_filter_tests {
 
     #[test]
     fn native_and_fig_save_filters_are_separate_with_native_first() {
-        let extensions = [neoxe_format::DOC_EXT, neoxe_format::LEGACY_DOC_EXT, "fig"];
+        let extensions = [neoxe_format::DOC_EXT, "fig"];
         assert_eq!(
             save_filters(&extensions),
-            vec![("NeoXe (.neoxe, .figcraft)", &extensions[..2]), (neoxe_ui_egui::i18n::tr(".fig (experimental)"), &extensions[2..])]
+            vec![("NeoXe (.neoxe)", &extensions[..1]), (neoxe_ui_egui::i18n::tr(".fig (experimental)"), &extensions[1..])]
         );
     }
 
     #[test]
     fn other_save_filters_keep_one_combined_group() {
-        for extensions in [&["neoxe"][..], &["figcraft", "fig"][..], &["png"][..], &["png", "jpg", "webp"][..], &[][..]] {
+        for extensions in [&["neoxe"][..], &["fig", "neoxe"][..], &["png"][..], &["png", "jpg", "webp"][..], &[][..]] {
             assert_eq!(save_filters(extensions), vec![("File", extensions)]);
         }
     }

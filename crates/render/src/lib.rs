@@ -231,7 +231,7 @@ pub const RENDER_STACK: usize = 8 << 20;
 #[cfg(not(target_arch = "wasm32"))]
 fn band_pool() -> Option<&'static rayon::ThreadPool> {
     static POOL: std::sync::OnceLock<Option<rayon::ThreadPool>> = std::sync::OnceLock::new();
-    POOL.get_or_init(|| rayon::ThreadPoolBuilder::new().thread_name(|i| format!("figcraft-band-{i}")).stack_size(RENDER_STACK).build().ok()).as_ref()
+    POOL.get_or_init(|| rayon::ThreadPoolBuilder::new().thread_name(|i| format!("neoxe-band-{i}")).stack_size(RENDER_STACK).build().ok()).as_ref()
 }
 
 /// [`render_bands_with`] for backdrop radii up to the file's largest.

@@ -401,7 +401,7 @@ impl Loader {
             let (tx, jobs) = std::sync::mpsc::channel::<Job>();
             let (done_tx, rx) = std::sync::mpsc::channel::<Reply>();
             let ctx = ctx.clone();
-            let spawned = std::thread::Builder::new().name("figcraft-recents".into()).spawn(move || {
+            let spawned = std::thread::Builder::new().name("neoxe-recents".into()).spawn(move || {
                 while let Ok(job) = jobs.recv() {
                     let reply = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(job)));
                     if let Ok(reply) = reply

@@ -75,7 +75,7 @@ fn installed_families_are_not_listed() {
 #[test]
 fn a_family_found_only_by_the_system_scan_is_not_missing() {
     neoxe_text::scan_system_fonts();
-    let embedded: Vec<String> = neoxe_text::CRAFT_FONTS.iter().map(|f| f.family.to_lowercase()).collect();
+    let embedded: Vec<String> = neoxe_text::EMBEDDED_FONTS.iter().map(|f| f.family.to_lowercase()).collect();
     let Some(family) = neoxe_text::family_names().into_iter().find(|f| !embedded.contains(&f.to_lowercase())) else {
         eprintln!("skipped: no system fonts on this machine");
         return;

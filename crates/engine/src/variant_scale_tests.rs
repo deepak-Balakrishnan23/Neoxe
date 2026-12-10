@@ -84,7 +84,7 @@ fn a_scaled_instance_of_a_library_set_keeps_its_scale_in_another_variant() {
     let (mut kit, _, kit_variants) = scaled_icon();
     ex(&mut kit, "library.publish", json!({}));
     let dir = own_temp_dir("variant-scale");
-    let path = dir.join("icons.figcraft");
+    let path = dir.join("icons.neoxe");
     ex(&mut kit, "file.saveAs", json!({"path": path}));
     let mut s = Session::new();
     let lib = ex(&mut s, "library.add", json!({"path": path}))["id"].clone();
@@ -125,9 +125,9 @@ fn after_main_edit(library: bool, factor_kept: bool) -> Vec<Layer> {
     let dir = if library { own_temp_dir("variant-scale-update") } else { std::path::PathBuf::new() };
     let (mut s, i) = if library {
         ex(&mut kit, "library.publish", json!({}));
-        ex(&mut kit, "file.saveAs", json!({"path": dir.join("icons.figcraft")}));
+        ex(&mut kit, "file.saveAs", json!({"path": dir.join("icons.neoxe")}));
         let mut s = Session::new();
-        let lib = ex(&mut s, "library.add", json!({"path": dir.join("icons.figcraft")}))["id"].clone();
+        let lib = ex(&mut s, "library.add", json!({"path": dir.join("icons.neoxe")}))["id"].clone();
         let i = id_of(&ex(&mut s, "library.place", json!({"library": lib, "component": kit_variants[0], "x": 0, "y": 0}))["id"]).unwrap();
         ex(&mut s, "transform.scale", json!({"ids": [i], "factor": 0.75}));
         (s, i)
@@ -252,7 +252,7 @@ fn glass_frost(s: &Session, id: NodeId) -> Option<f64> {
 /// so removing it after removes nothing else.
 fn own_temp_dir(tag: &str) -> std::path::PathBuf {
     (0..1000)
-        .map(|n| std::env::temp_dir().join(format!("figcraft-{tag}-{}-{n}", std::process::id())))
+        .map(|n| std::env::temp_dir().join(format!("neoxe-{tag}-{}-{n}", std::process::id())))
         .find(|d| std::fs::create_dir(d).is_ok())
         .expect("a new temp folder")
 }

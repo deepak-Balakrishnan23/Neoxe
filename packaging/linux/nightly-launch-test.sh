@@ -55,7 +55,7 @@ check "$tar" "$(printf 'CONFIG=\nDATA=\n<--launch-profile>\n<nightly-v1>\n<--pro
 for flag in --version -V; do
   check "$tar" "$(printf 'CONFIG=\nDATA=\n<--launch-profile>\n<nightly-v1>\n<--profile-root>\n<%s>\n<--version>\n' "$tar_profile")" "$flag"
 done
-# The ArtCraft Launcher starts the entry point with its own profile pair; the template hands that
+# A launcher starts the entry point with its own profile pair; the template hands that
 # line to the GUI unchanged and keeps no second pair of its own.
 check "$tar" "$(printf 'CONFIG=\nDATA=\n<--launch-profile>\n<nightly-v1>\n<--profile-root>\n<%s>\n<-->\n<chosen.neoxe>\n' \
   "$work/launcher profile")" --launch-profile nightly-v1 --profile-root "$work/launcher profile" -- chosen.neoxe

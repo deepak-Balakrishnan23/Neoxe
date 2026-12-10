@@ -38,14 +38,14 @@ pub(crate) fn module_showing(spec: &Value) -> Vec<u8> {
     let rect = r#"{"x":0,"y":0,"width":10,"height":10}"#;
     let wat = format!(
         r#"(module
-          (import "figcraft" "call" (func $call (param i32 i32 i32 i32) (result i32)))
-          (import "figcraft" "ui_show" (func $ui_show (param i32 i32) (result i32)))
-          (import "figcraft" "reply_read" (func $reply_read (param i32 i32) (result i32)))
-          (import "figcraft" "set_output" (func $set_output (param i32 i32)))
+          (import "neoxe" "call" (func $call (param i32 i32 i32 i32) (result i32)))
+          (import "neoxe" "ui_show" (func $ui_show (param i32 i32) (result i32)))
+          (import "neoxe" "reply_read" (func $reply_read (param i32 i32) (result i32)))
+          (import "neoxe" "set_output" (func $set_output (param i32 i32)))
           (memory (export "memory") 1)
           (data (i32.const 1000) "{}") (data (i32.const 100) "shape.rectangle") (data (i32.const 200) "{}")
           (data (i32.const 49152) "event ")
-          (func (export "figcraft_run") (param $n i32) (result i32)
+          (func (export "neoxe_run") (param $n i32) (result i32)
             (i32.store (i32.const 0) (i32.add (i32.load (i32.const 0)) (i32.const 1)))
             (if (i32.eq (i32.load (i32.const 0)) (i32.const 1))
               (then (return (call $ui_show (i32.const 1000) (i32.const {})))))

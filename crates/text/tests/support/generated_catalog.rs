@@ -1,6 +1,6 @@
 //! Compile and execute the generated web catalog independently of Cargo and optional font assets.
 
-use super::{catalog_source, craft_fonts, pack_font, tests::Fixture};
+use super::{catalog_source, manifest_fonts, pack_font, tests::Fixture};
 use std::fmt::Write as _;
 
 /// Generated Rust must preserve each face's inputs, skip rejected faces, and initialize only once.
@@ -27,7 +27,7 @@ fn generated_web_catalog_compiles_and_initializes() {
     }
     expected.push_str("];\n");
     std::fs::write(fixture.0.join("fonts/manifest.txt"), manifest).unwrap();
-    let entries = craft_fonts(&fixture.0, "fonts/manifest.txt", true, false, &[], &[], Some(&fixture.0)).unwrap().entries;
+    let entries = manifest_fonts(&fixture.0, "fonts/manifest.txt", true, false, &[], &[], Some(&fixture.0)).unwrap().entries;
     for populated in [true, false] {
         let catalog = catalog_source(if populated { &entries } else { "" }, true);
         compile_and_run(&fixture.0, &format!("const POPULATED: bool = {populated};\n{expected}{catalog}{HARNESS}"));
@@ -50,7 +50,7 @@ fn compile_and_run(dir: &std::path::Path, source: &str) {
 // OnceLock deliberately preserves the real type's interior mutability, catching invalid static
 // promotions (E0492) that a plain byte-slice stub would allow.
 const HARNESS: &str = r#"
-pub struct CraftFont { pub family: &'static str, pub style: &'static str, pub bytes: &'static [u8] }
+pub struct EmbeddedFont { pub family: &'static str, pub style: &'static str, pub bytes: &'static [u8] }
 static CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
 mod embedded {
     pub struct PackedFont {
@@ -80,8 +80,8 @@ fn main() {
     assert_eq!(CALLS.load(SeqCst), 0);
     let expected: Vec<_> = EXPECTED.iter().filter(|row| POPULATED && row.4.is_some()).collect();
     for _ in 0..2 {
-        assert_eq!(CRAFT_FONTS.len(), expected.len());
-        for (font, row) in CRAFT_FONTS.iter().zip(&expected) {
+        assert_eq!(EMBEDDED_FONTS.len(), expected.len());
+        for (font, row) in EMBEDDED_FONTS.iter().zip(&expected) {
             assert_eq!((font.family, font.style, font.bytes), (row.0, row.1, row.4.unwrap()));
         }
     }

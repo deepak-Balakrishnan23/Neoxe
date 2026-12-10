@@ -19,8 +19,8 @@ nightly_init() {
   ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
   [[ "$(git -C "$ROOT" rev-parse HEAD)" == "$NEOXE_BUILD_SHA" ]] || nightly_die 'prepared source is not the checked-out commit'
   [[ -z "$(git -C "$ROOT" status --porcelain)" ]] || nightly_die 'nightly packaging requires the frozen clean source'
-  if [[ -n "${CRAFT_FONTS_DIR:-}" && ! -d "$CRAFT_FONTS_DIR/fonts" ]]; then
-    nightly_die 'declared CRAFT_FONTS_DIR has no fonts directory'
+  if [[ -n "${NEOXE_FONTS_DIR:-}" && ! -d "$NEOXE_FONTS_DIR/fonts" ]]; then
+    nightly_die 'declared NEOXE_FONTS_DIR has no fonts directory'
   fi
   # env.sh retains the established notice copier. Required values above prohibit its stable fallbacks.
   # shellcheck source=env.sh

@@ -88,27 +88,6 @@ fn restart(root: &std::path::Path) -> (Session, Recovery) {
 }
 
 #[test]
-fn a_copy_left_under_the_old_extension_still_comes_back() {
-    // A build from before the extension was renamed wrote `<uid>.figcraft`. Upgrading must not
-    // strand that copy: it is the same format, and it is the only remaining record of the work.
-    let root = root("legacy-extension");
-    let s = edited();
-    let mut r = Recovery::start(&root).unwrap();
-    r.write(&s, true);
-    drop(r);
-    let dir = std::fs::read_dir(&root).unwrap().flatten().next().unwrap().path();
-    let written = dir.join(format!("{}.{}", s.docs[0].uid, neoxe_format::DOC_EXT));
-    assert!(written.is_file(), "a copy is written under the new extension");
-    let legacy = written.with_extension(neoxe_format::LEGACY_DOC_EXT);
-    std::fs::rename(&written, &legacy).unwrap();
-
-    let mut next = Session::empty();
-    assert_eq!(recover(&root, &mut next), 1, "the copy comes back under either extension");
-    assert!(next.docs.first().unwrap().is_dirty());
-    let _ = std::fs::remove_dir_all(&root);
-}
-
-#[test]
 fn a_recovered_copy_stays_until_this_run_has_its_own_copy() {
     let root = root("handoff");
     let left = crashed(&edited(), &root);

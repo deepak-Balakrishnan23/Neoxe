@@ -272,7 +272,7 @@ fn control_requests_and_screenshots_wake_an_idle_ui() {
     assert!(rx.try_recv().unwrap().result.is_ok());
     h.assert_idle("after a control request");
     // A screenshot keeps frames coming until the window delivers it, then the UI rests again.
-    let path = std::env::temp_dir().join(format!("figcraft-idle-shot-{}.png", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-idle-shot-{}.png", std::process::id()));
     let params = json!({"path": path.to_string_lossy()});
     h.app.control_queue.push(ControlRequest {
         roots: None,
@@ -404,9 +404,9 @@ fn a_hidden_window_answers_at_once() {
     // #269, #720: minimised or covered, the window draws no frames, but the app's logic still runs:
     // it answers edits, inspection, saves and the interface's state; what needs a frame (a capture
     // of the window) queues for a forced hidden paint and otherwise expires at its deadline.
-    let dir = std::env::temp_dir().join(format!("figcraft-hidden-save-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-hidden-save-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("hidden.figcraft");
+    let path = dir.join("hidden.neoxe");
     let (mut h, _) = document();
     h.settle();
     // Exercise admission well after startup, independently of settling speed.
@@ -497,9 +497,9 @@ fn a_window_that_stopped_drawing_answers_from_its_logic_passes() {
 
 #[test]
 fn auto_save_writes_a_changed_file_then_rests() {
-    let dir = std::env::temp_dir().join(format!("figcraft-auto-save-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-auto-save-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("auto.figcraft").to_string_lossy().to_string();
+    let path = dir.join("auto.neoxe").to_string_lossy().to_string();
     let (mut h, _) = document();
     h.run("file.save", json!({"path": path}));
     h.run("pref.autoSave", json!({"on": true}));
@@ -596,9 +596,9 @@ fn a_rename_started_while_minimized_waits_for_the_layers_panel_quietly() {
 /// An auto-save whose file may not record every font its text uses says so, as a Save does (#1025).
 #[test]
 fn auto_save_says_when_the_font_record_may_be_incomplete() {
-    let dir = std::env::temp_dir().join(format!("figcraft-auto-save-fonts-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-auto-save-fonts-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("fonts.figcraft").to_string_lossy().to_string();
+    let path = dir.join("fonts.neoxe").to_string_lossy().to_string();
     let mut s = Session::new();
     let layer = neoxe_engine::params::id_of(&s.execute("text.create", &json!({"x": 0, "y": 0, "text": "Bound"})).unwrap()["id"]).unwrap();
     // Two collections of 65 modes each: more combinations than a save checks.

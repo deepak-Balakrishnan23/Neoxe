@@ -116,8 +116,7 @@ echo "==> assembling $APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 # Executable and icon carry the display name (CFBundleExecutable / CFBundleIconFile).
 cp "$WORK/bin/neoxe" "$APP/Contents/MacOS/NeoXe"
-# The CLI too, beside the app: the ArtCraft Launcher finds `neoxe-cli` next to the app's
-# executable and registers `neoxe-cli mcp` for agents.
+# The CLI too, beside the app's executable.
 if [[ "$HAS_CLI" = 1 ]]; then
   cp "$WORK/bin/neoxe-cli" "$APP/Contents/MacOS/neoxe-cli"
 fi
@@ -125,8 +124,8 @@ cp "$WORK/NeoXe.icns" "$APP/Contents/Resources/NeoXe.icns"
 # The licences, the notice and the asset credits, as the nightly app has them (nightly_copy_notices).
 cp "$ROOT/LICENSE-MIT" "$ROOT/LICENSE-APACHE" "$ROOT/NOTICE" "$ROOT/ATTRIBUTION.md" \
   "$APP/Contents/Resources/"
-# Licences of the embedded craft-fonts fonts (only when built with CRAFT_FONTS_DIR).
-if [[ -n "${CRAFT_FONTS_DIR:-}" ]]; then
+# Licences of the embedded bundled fonts fonts (only when built with NEOXE_FONTS_DIR).
+if [[ -n "${NEOXE_FONTS_DIR:-}" ]]; then
   mkdir -p "$APP/Contents/Resources/Licenses"
   copy_font_licences "$APP/Contents/Resources/Licenses"
 fi

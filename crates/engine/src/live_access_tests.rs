@@ -106,7 +106,7 @@ fn a_view_link_makes_the_file_read_only() {
     refused(&mut s, "node.set", json!({"ids": [card.0], "props": {"name": "Mine"}}), VIEW_ONLY);
     refused(&mut s, "edit.delete", json!({"ids": [card.0]}), VIEW_ONLY);
     // Refused before it makes copies or writes files, which no rollback takes back.
-    let dir = std::env::temp_dir().join(format!("figcraft-view-fill-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-view-fill-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     refused(&mut s, "data.fill", json!({"id": card.0, "rows": [{"name": "Copy"}], "dir": dir.to_string_lossy()}), VIEW_ONLY);
@@ -144,7 +144,7 @@ fn a_view_link_makes_the_file_read_only() {
 }
 
 fn saved_file(s: &mut Session) -> std::path::PathBuf {
-    let path = std::env::temp_dir().join(format!("figcraft-live-revert-{}-{}.figcraft", std::process::id(), s.ds().unwrap().uid));
+    let path = std::env::temp_dir().join(format!("neoxe-live-revert-{}-{}.neoxe", std::process::id(), s.ds().unwrap().uid));
     s.execute("file.saveVersion", &json!({"name": "Saved"})).unwrap();
     s.execute("file.save", &json!({"path": path})).unwrap();
     s.execute("file.rename", &json!({"name": "Unsaved"})).unwrap();

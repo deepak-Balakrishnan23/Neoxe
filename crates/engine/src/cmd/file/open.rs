@@ -330,7 +330,7 @@ pub(super) fn import(s: &mut Session, p: &Value) -> Result<Value> {
             }
             Ok(out)
         }
-        "neoxe" | "figcraft" | "json" | "fig" | "jam" | "sketch" | "penpot" | "xd" => {
+        "neoxe" | "json" | "fig" | "jam" | "sketch" | "penpot" | "xd" => {
             let resolver = path.as_deref().map(rest_images);
             let images: neoxe_format::rest::ImageResolver = match &resolver {
                 Some(r) => r,

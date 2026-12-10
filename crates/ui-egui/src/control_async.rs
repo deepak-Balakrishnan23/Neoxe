@@ -130,7 +130,7 @@ pub(crate) fn spawn_ui_save(app: &mut FigApp) -> bool {
         Ok(Some(prepared)) => {
             let tx = app.async_control.tx.clone();
             let repaint = app.ui_context.clone();
-            let spawned = std::thread::Builder::new().name("figcraft-save".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
+            let spawned = std::thread::Builder::new().name("neoxe-save".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
                 let _ = tx.send(DoneSave::Ui(write(prepared, roots.as_ref())));
                 if let Some(ctx) = repaint {
                     ctx.request_repaint();
@@ -193,7 +193,7 @@ fn dispatch_render(app: &mut FigApp, ctx: &Context, r: ControlRequest) {
     let id_bg = id.clone();
     let reply_bg = reply.clone();
     let repaint = ctx.clone();
-    let spawned = std::thread::Builder::new().name("figcraft-mcp-render".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
+    let spawned = std::thread::Builder::new().name("neoxe-mcp-render".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
         let result = neoxe_engine::file_access::confined(roots.as_ref(), || {
             let bytes = export_bytes(&doc, &ids, ExportFormat::Png, scale).map_err(|e| e.to_string())?;
             match path {
@@ -226,7 +226,7 @@ fn dispatch_save(app: &mut FigApp, ctx: &Context, r: ControlRequest) -> Option<C
             let id_bg = id.clone();
             let reply_bg = reply.clone();
             let repaint = ctx.clone();
-            let spawned = std::thread::Builder::new().name("figcraft-mcp-save".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
+            let spawned = std::thread::Builder::new().name("neoxe-mcp-save".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
                 let _ = tx.send(DoneSave::Control { id: id_bg, reply: reply_bg, result: write(prepared, roots.as_ref()) });
                 repaint.request_repaint();
             });

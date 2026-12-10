@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs" xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui">
-  <?ifndef HasCraftFontLicences ?>
-  <?define HasCraftFontLicences=0 ?>
+  <?ifndef HasFontLicences ?>
+  <?define HasFontLicences=0 ?>
   <?endif?>
   <Package Name="NeoXe" Manufacturer="NeoXe" Version="$(var.Version)" UpgradeCode="E0F3D491-598E-4E84-AD2C-878428BB659D" Scope="perUserOrMachine" Compressed="yes" Language="1033">
     <SummaryInformation Description="NeoXe interface design and prototyping tool" Manufacturer="NeoXe" />
@@ -27,8 +27,8 @@
     <!-- An upgrade installs where the user put the previous version (written by NeoxeApp). -->
 
     <Feature Id="Main" Title="NeoXe" Level="1">
-      <?if $(var.HasCraftFontLicences) = 1 ?>
-      <ComponentGroupRef Id="CraftFontLicences" />
+      <?if $(var.HasFontLicences) = 1 ?>
+      <ComponentGroupRef Id="FontLicences" />
       <?endif?>
       <ComponentGroupRef Id="NeoxeFiles" />
     </Feature>
@@ -59,8 +59,8 @@
   </Package>
 
   <Fragment>
-    <?if $(var.HasCraftFontLicences) = 1 ?>
-    <ComponentGroup Id="CraftFontLicences" Directory="INSTALLFOLDER">
+    <?if $(var.HasFontLicences) = 1 ?>
+    <ComponentGroup Id="FontLicences" Directory="INSTALLFOLDER">
       <Files Include="$(var.DocsDir)\**" />
     </ComponentGroup>
     <?endif?>
@@ -71,13 +71,13 @@
           <Shortcut Id="StartMenuShortcut" Directory="ProgramMenuFolder" Name="NeoXe" Description="NeoXe interface design and prototyping" WorkingDirectory="INSTALLFOLDER" Advertise="yes" Icon="NeoxeIcon.exe" IconIndex="0" />
         </File>
 
-        <!-- .neoxe: NeoXe's own format; NeoXe is its default app. `.figcraft` is the name the
+        <!-- .neoxe: NeoXe's own format; NeoXe is its default app. `.neoxe` is the name the
              format had before the rename, registered so existing files still open. -->
         <ProgId Id="Neoxe.Document" Description="NeoXe Document" Icon="NeoxeExe" IconIndex="0">
           <Extension Id="neoxe" ContentType="application/x-neoxe">
             <Verb Id="open" Command="Open" TargetFile="NeoxeExe" Argument="&quot;%1&quot;" />
           </Extension>
-          <Extension Id="figcraft" ContentType="application/x-neoxe">
+          <Extension Id="neoxe" ContentType="application/x-neoxe">
             <Verb Id="open" Command="Open" TargetFile="NeoxeExe" Argument="&quot;%1&quot;" />
           </Extension>
         </ProgId>
@@ -102,7 +102,7 @@
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe" Name="FriendlyAppName" Value="NeoXe" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe\shell\open\command" Value="&quot;[#NeoxeExe]&quot; &quot;%1&quot;" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe\SupportedTypes" Name=".neoxe" Value="" Type="string" />
-        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe\SupportedTypes" Name=".figcraft" Value="" Type="string" />
+        <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe\SupportedTypes" Name=".neoxe" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe\SupportedTypes" Name=".svg" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe\SupportedTypes" Name=".png" Value="" Type="string" />
         <RegistryValue Root="HKMU" Key="Software\Classes\Applications\neoxe.exe\SupportedTypes" Name=".jpg" Value="" Type="string" />

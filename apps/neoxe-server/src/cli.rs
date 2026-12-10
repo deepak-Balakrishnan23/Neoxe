@@ -30,7 +30,7 @@ Usage:
   neoxe-server check                          check the settings (after editing the --config file)
   neoxe-server healthcheck                    exit 0 if the server on the listen address answers /healthz
   neoxe-server files [list] [--sort size|age|idle]  the files kept (biggest, oldest or longest unopened first)
-  neoxe-server files add PATH [--name TEXT]   publish a .figcraft file (prints its id and an edit and a view link)
+  neoxe-server files add PATH [--name TEXT]   publish a .neoxe file (prints its id and an edit and a view link)
   neoxe-server files remove FILE              remove a file and its links for good
   neoxe-server links list FILE                a file's share links
   neoxe-server links create FILE --access edit|comment|view [--label TEXT]
@@ -44,7 +44,7 @@ Usage:
 
 Options (also keys of the --config TOML file):
   --listen ADDR       where to listen (default 127.0.0.1:47900; 0.0.0.0:47900 for every network)
-  --data DIR          the data directory (default ./figcraft-data)
+  --data DIR          the data directory (default ./neoxe-data)
   --public-url URL    how links name the server behind a reverse proxy (wss://host/path/)
   --config FILE       settings: listen, data, public_url, max_files, max_file_mb, max_links,
                       max_connections, max_people, compact_after, compact_mb, max_log_mb,

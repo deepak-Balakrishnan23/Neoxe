@@ -140,7 +140,7 @@ fn plugins() -> bool {
         let module = format!("{}.wasm", name.replace('-', "_"));
         let dist = target.join("plugins/dist").join(name);
         let copied = std::fs::create_dir_all(&dist)
-            .and_then(|()| std::fs::copy(root.join("plugins/examples").join(name).join("figcraft-plugin.json"), dist.join("figcraft-plugin.json")))
+            .and_then(|()| std::fs::copy(root.join("plugins/examples").join(name).join("neoxe-plugin.json"), dist.join("neoxe-plugin.json")))
             .and_then(|_| std::fs::copy(target.join("wasm32-unknown-unknown/release").join(&module), dist.join(&module)));
         match copied {
             Ok(bytes) => eprintln!("plugins: {} ({} KB)", dist.display(), bytes / 1024),

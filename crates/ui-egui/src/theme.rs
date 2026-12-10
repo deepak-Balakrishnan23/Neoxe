@@ -74,7 +74,7 @@ pub const ACCENT: Color32 = BRAND;
 /// Ink on the brand surface.
 pub const ACCENT_ON: Color32 = Color32::WHITE;
 /// Id of the canvas overlays' accent for this frame ([`set_canvas_page`]).
-const CANVAS_ACCENT: &str = "figcraft-canvas-accent";
+const CANVAS_ACCENT: &str = "neoxe-canvas-accent";
 
 /// Remember the page colour the canvas shows. Its overlays (outlines, handles, arrows) take
 /// whichever brand tone contrasts more with it.
@@ -224,7 +224,7 @@ impl Tokens {
 
 /// Stable id for temporary theme tokens.
 fn tokens_id() -> egui::Id {
-    egui::Id::unique("figcraft_tokens")
+    egui::Id::unique("neoxe_tokens")
 }
 
 /// egui's default for how long hover fades and openings animate.
@@ -323,18 +323,18 @@ pub fn on_dark<R>(ui: &mut egui::Ui, f: impl FnOnce(&mut egui::Ui) -> R) -> R {
     r
 }
 
-/// UI fonts: Inter and the Archivo wordmark (from the craft-fonts build input) when present;
+/// UI fonts: Inter and the Archivo wordmark (from the bundled fonts build input) when present;
 /// otherwise egui's defaults. With
 /// `system`, also system faces for scripts those lack (Hebrew, joined Arabic, Ethiopic, the Indic
 /// scripts and the others [`crate::bidi::script_fallbacks`] names) so names in them show,
 /// and faces for the CJK scripts in `cjk` ([`crate::cjk`]), and the colour emoji face with its
 /// [`crate::cjk::EMOJI`] bit, ahead of egui's monochrome emoji.
 ///
-/// The craft-fonts set embeds Noto Sans Arabic and Noto Sans Hebrew; with `system` off those
+/// The bundled fonts set embeds Noto Sans Arabic and Noto Sans Hebrew; with `system` off those
 /// built-in faces are the whole RTL fallback, so tests and releases do not depend on installed fonts.
 pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
     let mut fonts = FontDefinitions::default();
-    let find = |family: &str, style: &str| neoxe_text::CRAFT_FONTS.iter().find(|f| f.family == family && f.style == style).map(|f| f.bytes);
+    let find = |family: &str, style: &str| neoxe_text::EMBEDDED_FONTS.iter().find(|f| f.family == family && f.style == style).map(|f| f.bytes);
     let regular = find("Inter", "Regular");
     let semibold = find("Inter", "SemiBold").or_else(|| find("Inter", "Bold"));
     if let Some(r) = regular {
@@ -356,7 +356,7 @@ pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
     semi.extend(fonts.families.get(&FontFamily::Proportional).cloned().unwrap_or_default());
     fonts.families.insert(FontFamily::Name("semibold".into()), semi);
     // Keep the logo's typeface independent of UI text. System Archivo is used when available;
-    // releases with craft-fonts embed it so the wordmark does not depend on installation.
+    // releases with bundled fonts embed it so the wordmark does not depend on installation.
     let archivo = find("Archivo", "SemiBold").map(FontData::from_static).or_else(|| {
         system.then(|| neoxe_text::find_face("Archivo", "SemiBold")).flatten().filter(|face| face.family == "Archivo").map(|face| font_data(&face))
     });
@@ -367,14 +367,14 @@ pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
     }
     brand.extend(fonts.families.get(&FontFamily::Name("semibold".into())).cloned().unwrap_or_default());
     fonts.families.insert(FontFamily::Name("brand".into()), brand);
-    // CJK and other scripts from craft-fonts as fallbacks (Noto Sans CJK only with NEOXE_EMBED_CJK).
+    // CJK and other scripts from bundled fonts as fallbacks (Noto Sans CJK only with NEOXE_EMBED_CJK).
     const BUILT_IN: [&str; 7] =
         ["Inter", "BIZ UDPGothic", "Noto Sans CJK SC", "Noto Sans Arabic", "Noto Sans Hebrew", "Noto Sans Georgian", "Noto Sans Thai"];
     let lang = crate::i18n::current().map_or("en", |l| l.code);
     // A Chinese UI draws Han in a Chinese face: the built-in Japanese one goes after the system faces.
     let late = |family: &str| family == "BIZ UDPGothic" && crate::cjk::language(lang) == crate::cjk::HAN;
     let craft = |last: bool| {
-        neoxe_text::CRAFT_FONTS
+        neoxe_text::EMBEDDED_FONTS
             .iter()
             .filter(move |f| f.family != "Inter" && f.style == "Regular" && BUILT_IN.contains(&f.family) && late(f.family) == last)
             .map(|f| (format!("craft-{}", f.family), crate::cjk::ui_font(f.family, FontData::from_static(f.bytes))))
@@ -385,7 +385,7 @@ pub fn install_fonts(ctx: &Context, system: bool, cjk: u8) {
         let embedded = |c: char| {
             BUILT_IN
                 .into_iter()
-                .filter(|f| !late(f) && neoxe_text::CRAFT_FONTS.iter().any(|cf| cf.family == *f))
+                .filter(|f| !late(f) && neoxe_text::EMBEDDED_FONTS.iter().any(|cf| cf.family == *f))
                 .filter_map(|f| neoxe_text::find_face(f, "Regular"))
                 .any(|x| x.has_char(c))
         };
@@ -503,9 +503,9 @@ pub fn paint_app_icon(ui: &egui::Ui, rect: egui::Rect) {
         crate::icons::paint(ui.painter(), rect.shrink(rect.width() * 0.22), crate::icons::Icon::Logo, ACCENT_ON);
         return;
     };
-    let id = egui::Id::unique("figcraft_original_app_icon");
+    let id = egui::Id::unique("neoxe_original_app_icon");
     let texture = ui.ctx().data(|data| data.get_temp::<egui::TextureHandle>(id)).unwrap_or_else(|| {
-        let texture = ui.ctx().load_texture("figcraft-original-app-icon", image.clone(), egui::TextureOptions::LINEAR);
+        let texture = ui.ctx().load_texture("neoxe-original-app-icon", image.clone(), egui::TextureOptions::LINEAR);
         ui.ctx().data_mut(|data| data.insert_temp(id, texture.clone()));
         texture
     });
@@ -523,7 +523,7 @@ pub fn c32(c: neoxe_color::Color) -> Color32 {
 
 /// Stable id for the current document-to-screen colour conversion.
 fn screen_conversion_id() -> egui::Id {
-    egui::Id::unique("figcraft_screen_conversion")
+    egui::Id::unique("neoxe_screen_conversion")
 }
 
 /// Remember the colour profile of the document on screen (once per frame): document colours drawn
@@ -622,9 +622,9 @@ mod tests {
     #[test]
     fn ui_font_draws_thai_with_the_built_in_thai_face() {
         // The web build has no system fonts: Thai layer names, frame labels and field text are drawn
-        // by craft-fonts' Noto Sans Thai, a built-in fallback, when the build embeds it.
-        if !neoxe_text::CRAFT_FONTS.iter().any(|f| f.family == "Noto Sans Thai") {
-            eprintln!("built without craft-fonts' Noto Sans Thai; skipping");
+        // by the bundled fonts' Noto Sans Thai, a built-in fallback, when the build embeds it.
+        if !neoxe_text::EMBEDDED_FONTS.iter().any(|f| f.family == "Noto Sans Thai") {
+            eprintln!("built without the bundled fonts' Noto Sans Thai; skipping");
             return;
         }
         let ctx = Context::default();

@@ -26,7 +26,7 @@ neoxe-text = { workspace = true }
 neoxe-svg = { workspace = true }
 neoxe-format = { workspace = true }
 neoxe-mcp = { workspace = true }
-# `mcp`: the open window through the ArtCraft Launcher's switch, and the control channel's token.
+# `mcp --attach`: the control channel's token.
 craft-control = { workspace = true }
 # The settings folder the app publishes its connection file in.
 craft-settings = { workspace = true }

@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn a_theme_that_isnt_installed_has_no_cursors() {
-        assert!(!theme_has("figcraft-no-such-cursor-theme")("default"));
+        assert!(!theme_has("neoxe-no-such-cursor-theme")("default"));
     }
 
     #[test]

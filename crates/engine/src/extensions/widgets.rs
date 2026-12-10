@@ -27,18 +27,18 @@ use crate::plugins::{InstalledPlugin, call_plugin, close_panel, installed, limit
 use crate::{Result, Session, bad, spec};
 
 /// Layer data NeoXe keeps for widgets starts with this; plugins can't write it.
-pub const DATA_PREFIX: &str = "figcraft.widget";
+pub const DATA_PREFIX: &str = "neoxe.widget";
 /// On a widget's own layer: its plugin's id, and its state (JSON).
-const PLUGIN: &str = "figcraft.widget";
-const STATE: &str = "figcraft.widget.state";
+const PLUGIN: &str = "neoxe.widget";
+const STATE: &str = "neoxe.widget.state";
 /// On a widget's own layer: its property menu (JSON).
-const MENU: &str = "figcraft.widget.menu";
+const MENU: &str = "neoxe.widget.menu";
 /// On a layer inside a widget: the name its plugin gets when it's clicked.
-const TARGET: &str = "figcraft.widget.target";
+const TARGET: &str = "neoxe.widget.target";
 /// On a text layer inside a widget: the name of the editable field it is.
-const FIELD: &str = "figcraft.widget.field";
+const FIELD: &str = "neoxe.widget.field";
 /// On a widget or a layer inside one: how it looks while the pointer is over it (JSON).
-const HOVER: &str = "figcraft.widget.hover";
+const HOVER: &str = "neoxe.widget.hover";
 /// Images in a widget are at most this many pixels on a side.
 const MAX_IMAGE_SIDE: u32 = 4096;
 /// All images of one widget together are at most this many pixels once decoded (four of the largest).

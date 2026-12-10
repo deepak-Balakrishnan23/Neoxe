@@ -111,7 +111,7 @@ fn camera_raw_files_import_and_open_as_their_developed_picture() {
     // Clipped channels are rebuilt: white balance alone would turn the clipped light magenta.
     assert!(light.iter().all(|&c| c > grey[1]) && spread(light) <= 8, "clipped band: {light:?}, grey {grey:?}");
 
-    let path = std::env::temp_dir().join(format!("figcraft-raw-{}.dng", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-raw-{}.dng", std::process::id()));
     std::fs::write(&path, &bytes).unwrap();
     let opened = s.execute("file.open", &json!({"path": path.to_string_lossy()}));
     let _ = std::fs::remove_file(&path);

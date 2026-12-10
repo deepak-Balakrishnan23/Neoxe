@@ -16,7 +16,7 @@ use crate::store::{Store, StoreConfig};
 use crate::test_util::{Raw, TempDir, config, key, session};
 
 pub(crate) fn wasm() -> Vec<u8> {
-    wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "figcraft_run") (param i32) (result i32) i32.const 0))"#).unwrap()
+    wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "neoxe_run") (param i32) (result i32) i32.const 0))"#).unwrap()
 }
 
 pub(crate) fn manifest(id: &str, version: &str) -> String {
@@ -102,7 +102,7 @@ fn bad_bundles_caps_and_keys() {
         f(&mut b);
         b.encode()
     };
-    let wasi = wat::parse_str(r#"(module (import "wasi_snapshot_preview1" "proc_exit" (func (param i32))) (memory (export "memory") 1) (func (export "figcraft_run") (param i32) (result i32) i32.const 0))"#).unwrap();
+    let wasi = wat::parse_str(r#"(module (import "wasi_snapshot_preview1" "proc_exit" (func (param i32))) (memory (export "memory") 1) (func (export "neoxe_run") (param i32) (result i32) i32.const 0))"#).unwrap();
     for (bytes, why) in [
         (b"PK\x03\x04 a zip".to_vec(), "isn't"),
         (vec![0u8; 70 << 10], "keeps plugins up to"),
@@ -157,7 +157,7 @@ fn ex(s: &mut neoxe_engine::Session, cmd: &str, p: serde_json::Value) -> serde_j
 fn folder(root: &Path, version: &str) -> std::path::PathBuf {
     let dir = root.join(format!("tiny-{version}"));
     std::fs::create_dir_all(dir.join("assets")).unwrap();
-    std::fs::write(dir.join("figcraft-plugin.json"), manifest(ID, version)).unwrap();
+    std::fs::write(dir.join("neoxe-plugin.json"), manifest(ID, version)).unwrap();
     std::fs::write(dir.join("tiny.wasm"), wasm()).unwrap();
     std::fs::write(dir.join("assets").join("icon.png"), [1, 2, 3]).unwrap();
     dir

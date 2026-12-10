@@ -1,5 +1,5 @@
 //! Structural equality, canonical vector keys, and single-source field mapping for compact
-//! `.figcraft` mirror deltas.
+//! `.neoxe` mirror deltas.
 //!
 //! `Paint` ignores `color_alpha` in `PartialEq`, and IEEE-754 equates `-0.0` with `0.0`.
 //! Float and paint fields therefore compare bit-for-bit or via serialized JSON so mirror

@@ -56,7 +56,7 @@ large data instead of logging it in full.
 
 ## Using plugins
 
-- **Plugins ▸ Development ▸ Import plugin from manifest…** picks a `figcraft-plugin.json`. The
+- **Plugins ▸ Development ▸ Import plugin from manifest…** picks a `neoxe-plugin.json`. The
   plugin is kept in the preferences and its module is read again on every run, so a rebuilt
   development plugin runs its new code without importing it again.
 - The desktop app saves the preferences the moment a plugin is imported, installed, updated or
@@ -213,7 +213,7 @@ plugins: import them in the script.
 | Command | Params | Does |
 |---|---|---|
 | `plugin.list` | `{}` | `{plugins: [{id, name, version, description, main, api, permissions, commands, path, loaded}], last: {id, command}}` |
-| `plugin.import` | `{path}` or `{manifest, wasm}` | `path` is a `figcraft-plugin.json` or its folder. Without files (the browser, tests), pass the manifest (an object or JSON text) and the module as base64 `wasm`; such a plugin lasts for the session only. A plugin with the same id is replaced. The module is checked first. |
+| `plugin.import` | `{path}` or `{manifest, wasm}` | `path` is a `neoxe-plugin.json` or its folder. Without files (the browser, tests), pass the manifest (an object or JSON text) and the module as base64 `wasm`; such a plugin lasts for the session only. A plugin with the same id is replaced. The module is checked first. |
 | `plugin.remove` | `{id}` | Uninstalls it. |
 | `plugin.run` | `{id, command?, params?, fuel?}` | Runs a command (default: the first) with its parameters checked against the manifest and the missing ones filled with their defaults; `fuel` lowers the instruction budget (for the panel's callbacks too). Returns `{plugin, command, output, logs, calls, fuel, panel}`; `output` is the plugin's result, parsed as JSON when it is JSON; `panel` is the plugin's open panel (as `plugin.ui` returns it) or null. |
 | `plugin.ui` | `{id?}` | Plugin `id`'s open panel: `{plugin, command, title, placement, controls, values}` (`values`: every field's current value by name), or null. Without `id`, the panel opened last. |
@@ -229,7 +229,7 @@ plugins: import them in the script.
 | `widget.list` | `{}` | `{widgets: [{id, plugin, name, page, state, targets, fields, menu}]}`: every widget in the file. |
 | `plugin.directory.list` | `{server?, query?}` | The plugin directory at `server` (`ws://host:port/`; default: the one browsed last): `{server, plugins: [{id, name, version, description, author, api, access, commands, widget, bytes, sha256, published, versions, installed, update}]}`, the latest version of each plugin whose id, name, description or author contains `query`. `installed` is the installed version (or null), `update` whether the listed one is newer. |
 | `plugin.directory.install` | `{id, version?, confirm, server?, sha256?}` | Downloads version `version` (default: the latest) and installs it, or updates the installed one. `confirm` must be `true` (installing runs the plugin's code: show its permissions first); without it nothing is downloaded. The download must match the SHA-256 the directory lists (and `sha256`, the one shown, when given). Returns `{installed, name, version, permissions, sha256, path, source, replaced}`. |
-| `plugin.directory.publish` | `{path \| plugin, server}` | Publishes a plugin folder (or its `figcraft-plugin.json`), or an installed plugin, as a new version. `server` carries the server's key: `ws://host:port/?key=…`. Returns `{published, server}`. |
+| `plugin.directory.publish` | `{path \| plugin, server}` | Publishes a plugin folder (or its `neoxe-plugin.json`), or an installed plugin, as a new version. `server` carries the server's key: `ws://host:port/?key=…`. Returns `{published, server}`. |
 | `plugin.directory.unpublish` | `{id, version?, server}` | Removes one version (default: every version) from the directory; needs the key. Returns `{id, removed}`. |
 
 ## Plugin directories
@@ -263,7 +263,7 @@ module and its assets. The CLI and the MCP server install for the session only.
 offers **Update**, with the same confirmation (the permissions may have changed). Browsing again is
 the update check; nothing checks in the background. **Remove** uninstalls it and deletes its folder.
 
-**Publishing.** A plugin folder holds `figcraft-plugin.json`, the module its `main` names and, if
+**Publishing.** A plugin folder holds `neoxe-plugin.json`, the module its `main` names and, if
 you like, an `assets/` folder of up to 32 plain files (an icon, a licence) that are installed with
 it. Publish it with the server's key:
 
@@ -282,7 +282,7 @@ does, but there is no folder to keep a plugin in, so it lasts as long as the pag
 `window.neoxe` can't reach a directory (commands there don't wait for the server, and
 `plugin.directory.*` says so): import plugins with `plugin.import {manifest, wasm}` there.
 
-## The manifest: `figcraft-plugin.json`
+## The manifest: `neoxe-plugin.json`
 
 ```json
 {
@@ -357,7 +357,7 @@ it can handle):
   plugin the open files' names but not their paths, and `version.list`);
 - the undo history and nesting: `edit.undo`, `edit.redo`, `edit.repeat`, `command.batch` (a run is
   already one undo step), `plugin.*` / `plugins.*` (no plugin runs another) and `widget.*`;
-- writing layer data whose key starts with `figcraft.widget` (a widget's own data: no plugin can
+- writing layer data whose key starts with `neoxe.widget` (a widget's own data: no plugin can
   forge a widget or change another one's state);
 - commands that open a dialog or panel (for example `object.rename` without a `name`, which would
   start renaming in the layers panel): the call is undone and refused;
@@ -389,21 +389,21 @@ is one with a line or an SVG from a manifest that says less than `6`,
 and a NeoXe that runs an older API refuses a manifest that asks for `4` when it's imported. Strings are UTF-8 `(ptr, len)` pairs in the plugin's linear memory; all values
 are `i32`.
 
-The module **exports** `memory` and `figcraft_run(input_len) -> status`. When `figcraft_run` starts,
+The module **exports** `memory` and `neoxe_run(input_len) -> status`. When `neoxe_run` starts,
 the reply buffer holds the input JSON, `input_len` bytes:
 
 ```json
 {"api": 1, "command": "grid", "params": {"palette": "#FF5A5F", "columns": 3, "labels": true}, "selection": [12, 15]}
 ```
 
-`api` is the manifest's. When the plugin's panel calls it back, `figcraft_run` runs again in the
+`api` is the manifest's. When the plugin's panel calls it back, `neoxe_run` runs again in the
 same instance (its memory as the last call left it) with the event and every field's value added:
 
 ```json
 {"api": 2, "command": "panel", "params": {}, "selection": [], "event": {"control": "generate", "value": null}, "values": {"palette": "Ocean", "columns": 3, "labels": true}}
 ```
 
-When its widget is inserted or clicked, `figcraft_run` runs in a fresh instance (nothing is kept
+When its widget is inserted or clicked, `neoxe_run` runs in a fresh instance (nothing is kept
 from one call to the next: a widget's state is all it remembers, so the same state and click
 always give the same widget) with `widget` added: the widget's layer id, its state (an empty object
 for a new widget) and what was clicked (`event` is null when it's inserted):
@@ -463,7 +463,7 @@ included, is refused when the plugin is imported):
 | `widget_render` | `(ptr, len) -> status` | API 3. Draws the widget being inserted or clicked, or (API 5) the widget whose panel called back (the widget description below, as JSON). `1`: the description is invalid, the reply says why. A widget call that doesn't draw keeps the widget as it was (inserting one must draw it). |
 
 A pointer or length outside the plugin's memory traps, which fails the run. Host functions can only
-be called while `figcraft_run` runs (not from a start function). Settings are forgotten when the
+be called while `neoxe_run` runs (not from a start function). Settings are forgotten when the
 plugin is removed.
 
 ### Panel spec
@@ -616,7 +616,7 @@ entry!(run);
 ```
 
 Build it with `cargo build --release --target wasm32-unknown-unknown`, put
-`target/wasm32-unknown-unknown/release/my_plugin.wasm` next to a `figcraft-plugin.json` whose `main`
+`target/wasm32-unknown-unknown/release/my_plugin.wasm` next to a `neoxe-plugin.json` whose `main`
 names it, and import the manifest. The SDK gives `call`, `selection`, `log`, `notify` and the
 `Input` (`command`, `params` with `str`/`f64`/`bool` helpers, `selection`, and `event` when the
 panel calls back: `control`, `value` and every field's `values`); returning `Err` fails the run and
@@ -633,7 +633,7 @@ enables a library from its `assets` folder. With `"api": 9` and `"permissions": 
 `http_request("GET", "https://catalogue.example.org/icons.json")` reads it. Outside
 WebAssembly every host call fails, so the plugin's own logic can be unit-tested with `cargo test`.
 
-Any language that compiles to WebAssembly works the same way: export `memory` and `figcraft_run`,
+Any language that compiles to WebAssembly works the same way: export `memory` and `neoxe_run`,
 import what you need from `neoxe`.
 
 ## Not yet

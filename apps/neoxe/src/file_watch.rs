@@ -1,5 +1,5 @@
 //! Notice external saves without repainting idle windows. File contents are read only by the
-//! engine's `file.refresh` and `image.syncEdits` commands, on the session thread and inside the
+//! engine's `file.refresh` command, on the session thread and inside the
 //! automation roots.
 
 use std::collections::HashMap;
@@ -8,7 +8,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{RecvTimeoutError, Sender, channel};
 use std::time::{Duration, Instant};
 
-use neoxe_engine::cmd::image;
 use neoxe_engine::{Session, file_access};
 use neoxe_ui_egui::FigApp;
 use serde_json::json;
@@ -37,7 +36,7 @@ impl Watch {
         let (tx, rx) = channel::<Watching>();
         let changed = Arc::new(AtomicBool::new(true));
         let flag = changed.clone();
-        let thread = std::thread::Builder::new().name("figcraft-files".into()).spawn(move || {
+        let thread = std::thread::Builder::new().name("neoxe-files".into()).spawn(move || {
             let mut paths = Vec::new();
             let mut stamps = HashMap::new();
             let mut retry_at: Option<Instant> = None;
@@ -95,27 +94,10 @@ impl Watch {
                 }
             }
         }
-        // Edit in PhotoCraft: a save of a linked image goes into its fill. A save during a gesture
-        // waits for the edit that ends it.
-        if (disk || edited)
-            && image::edits_saved(&fig.session)
-            && let Some(result) = fig.run("image.syncEdits", json!({}))
-        {
-            if result["updated"].as_array().is_some_and(|v| !v.is_empty()) {
-                repaint(fig, ctx);
-            }
-            let errors: Vec<_> = result["errors"].as_array().into_iter().flatten().filter_map(serde_json::Value::as_str).collect();
-            if !errors.is_empty() {
-                fig.toast(errors.join(
-                    "
-",
-                ));
-            }
-        }
         self.revisions = revisions(&fig.session);
         self.show_new_errors(fig);
-        // The open files, and the images of the shown one being edited elsewhere.
-        let paths: Vec<_> = fig.session.docs.iter().filter_map(|d| d.path.clone()).chain(image::edit_paths(&fig.session)).collect();
+        // The open files.
+        let paths: Vec<_> = fig.session.docs.iter().filter_map(|d| d.path.clone()).collect();
         let retry_at = next_retry(&fig.session);
         if paths != self.paths || retry_at != self.retry_at {
             // An idle/hidden viewport may not paint for a delayed repaint request. The metadata
@@ -211,9 +193,9 @@ mod tests {
         /// An external save replaced with damaged bytes, keeping its inode, size and timestamp.
         fn new() -> Self {
             static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-            let dir = std::env::temp_dir().join(format!("figcraft-refresh-retry-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+            let dir = std::env::temp_dir().join(format!("neoxe-refresh-retry-{}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
             std::fs::create_dir_all(&dir).unwrap();
-            let path = dir.join("design.figcraft").to_string_lossy().into_owned();
+            let path = dir.join("design.neoxe").to_string_lossy().into_owned();
             let mut writer = Session::new();
             writer.execute("file.save", &json!({"path": path})).unwrap();
             let mut reader = Session::empty();
@@ -299,43 +281,11 @@ mod tests {
         assert_eq!(watch.shown_errors.len(), 1);
     }
 
-    /// Edit in PhotoCraft: a save of the linked file reaches the fill on the next poll, once.
-    #[test]
-    fn a_saved_image_edit_updates_its_fill_on_the_next_poll() {
-        let dir = std::env::temp_dir().join(format!("figcraft-image-edit-watch-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let png = |seed: u8| {
-            let mut out = std::io::Cursor::new(Vec::new());
-            ::image::RgbaImage::from_pixel(4, 4, ::image::Rgba([seed, 0, 0, 255])).write_to(&mut out, ::image::ImageFormat::Png).unwrap();
-            out.into_inner()
-        };
-        let mut session = Session::new();
-        let path = dir.join("edit.png").to_string_lossy().into_owned();
-        std::fs::write(&path, png(1)).unwrap();
-        let id = session.execute("image.place", &json!({"path": path})).unwrap()["id"].clone();
-        session.execute("image.editInPhotoCraft", &json!({"ids": [id], "path": path})).unwrap();
-        let mut app = FigApp::new(session, Box::new(neoxe_ui_egui::NoServices));
-        let fills = |app: &FigApp| app.session.doc().unwrap().node(neoxe_engine::params::id_of(&id).unwrap()).unwrap().fills.clone();
-        let (mut watch, ctx) = (watcher(), egui::Context::default());
-        watch.poll(&mut app, &ctx);
-        assert!(watch.paths.contains(&path), "the linked file is watched");
-        let before = fills(&app);
-        file_access::write(&path, &png(2)).unwrap();
-        watch.changed.store(true, Ordering::Release);
-        watch.poll(&mut app, &ctx);
-        assert_ne!(fills(&app), before, "the save went into the fill");
-        let undo = app.session.ds().unwrap().history.undo.len();
-        watch.changed.store(true, Ordering::Release);
-        watch.poll(&mut app, &ctx);
-        assert_eq!(app.session.ds().unwrap().history.undo.len(), undo, "a save is taken in once");
-        let _ = std::fs::remove_dir_all(dir);
-    }
-
     #[test]
     fn external_replacements_wake_once_and_stable_files_stay_idle() {
-        let dir = std::env::temp_dir().join(format!("figcraft-file-watch-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-file-watch-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("design.figcraft");
+        let path = dir.join("design.neoxe");
         let paths = vec![path.to_string_lossy().into_owned()];
         let mut stamps = HashMap::new();
         assert!(scan(&paths, &mut stamps));

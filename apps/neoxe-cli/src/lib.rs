@@ -78,11 +78,10 @@ pub type CliResult<T> = Result<T, CliError>;
 
 fn dispatch(cli: Cli, io: &mut Io) -> CliResult<i32> {
     check(&cli.command)?;
-    // Headless MCP is always confined: agent entry points refuse to start without both
-    // roots, unless the ArtCraft Launcher's switch lets agents in, which gives them the agent
-    // folders); checked before the fonts are scanned, so a usage error comes back at once.
+    // Headless MCP is always confined: agent entry points refuse to start without both roots;
+    // checked before the fonts are scanned, so a usage error comes back at once.
     let mcp_plan = match &cli.command {
-        Command::Mcp(a) => Some(mcp_plan(a, &live::launcher_allows)?),
+        Command::Mcp(a) => Some(mcp_plan(a)?),
         _ => None,
     };
     if !cli.no_system_fonts {
@@ -179,38 +178,16 @@ fn publish_plugin(folder: &str, server: &str, key: Option<&str>, io: &mut Io) ->
 enum McpPlan {
     /// `--attach ADDR`: the app started with `--control`, its token read from the file it wrote.
     Attach { addr: String, timeout: Option<std::time::Duration> },
-    /// No window: `--headless`, or the ArtCraft Launcher's switch doesn't let agents use NeoXe.
+    /// No window: a session of its own, confined to the roots given.
     Headless(neoxe_engine::file_access::Roots),
-    /// The open window while the launcher's switch lets agents in, otherwise headless (#2740).
-    Live(live::Options),
 }
 
-/// What `a` asks for. `allowed` reads the launcher's switch; it is asked only when it decides
-/// (no `--attach`, no `--headless`).
-fn mcp_plan(a: &McpArgs, allowed: &dyn Fn() -> bool) -> CliResult<McpPlan> {
-    let timeout = a.timeout.map(std::time::Duration::from_secs);
+/// What `a` asks for.
+fn mcp_plan(a: &McpArgs) -> CliResult<McpPlan> {
     if let Some(addr) = &a.attach {
-        return Ok(McpPlan::Attach { addr: addr.clone(), timeout });
+        return Ok(McpPlan::Attach { addr: addr.clone(), timeout: a.timeout.map(std::time::Duration::from_secs) });
     }
-    let config_dir = live::settings_dir();
-    match config_dir {
-        Some(config_dir) if !a.headless && allowed() => {
-            let servers = allowed_servers(&a.automation_allow_servers)?;
-            let path = |d: &String| std::path::PathBuf::from(d);
-            let launch = std::env::current_exe().ok().and_then(|cli| craft_control::agents::launcher(&cli, "neoxe"));
-            Ok(McpPlan::Live(live::Options {
-                config_dir,
-                read_roots: a.roots.automation_read_root.iter().map(path).collect(),
-                write_roots: a.roots.automation_write_root.iter().map(path).collect(),
-                servers,
-                timeout,
-                launch,
-                when_closed: a.when_closed,
-                consent: Box::new(live::launcher_allows),
-            }))
-        }
-        _ => Ok(McpPlan::Headless(mcp_roots(&a.roots, &a.automation_allow_servers)?)),
-    }
+    Ok(McpPlan::Headless(mcp_roots(&a.roots, &a.automation_allow_servers)?))
 }
 
 fn mcp(plan: McpPlan, io: &mut Io) -> CliResult<i32> {
@@ -218,7 +195,7 @@ fn mcp(plan: McpPlan, io: &mut Io) -> CliResult<i32> {
         McpPlan::Attach { addr, timeout } => {
             errln!(
                 io,
-                "neoxe-cli: `mcp --attach` is deprecated and goes in a future release: plain `neoxe-cli mcp` finds the open NeoXe window while the ArtCraft Launcher lets agents use it"
+                "neoxe-cli: `mcp --attach` is deprecated and goes in a future release"
             );
             let no_app = |e: std::io::Error| format!("can't reach the NeoXe app at {addr}: {e} (start it with `neoxe --control PORT`)");
             let mut b = neoxe_mcp::Attached::connect(&addr).map_err(no_app)?;
@@ -232,8 +209,6 @@ fn mcp(plan: McpPlan, io: &mut Io) -> CliResult<i32> {
             (Box::new(b), None)
         }
         McpPlan::Headless(roots) => (Box::new(neoxe_mcp::Headless::new()), Some(roots)),
-        // Each route confines itself: the window by the app's own roots, a headless session by its folders.
-        McpPlan::Live(options) => (Box::new(live::LiveBackend::new(options)), None),
     };
     errln!(io, "neoxe MCP server ({}) on stdio", backend.describe());
     if let Some(r) = &roots {
@@ -299,10 +274,10 @@ fn check(command: &Command) -> CliResult<()> {
             return Err(CliError::Usage("--strict can't check --vd-compat ignore, which drops what it can't draw without saying so".into()));
         }
         Command::Convert(a) if a.strict && !files::save_reports_losses(&a.output) => {
-            return unchecked(&format!("OUT {}", a.output), ".fig, .penpot and .figcraft output");
+            return unchecked(&format!("OUT {}", a.output), ".fig, .penpot and .neoxe output");
         }
         Command::Run(a) if a.strict && !a.out.as_deref().is_some_and(files::save_reports_losses) => {
-            return unchecked(&format!("--out {}", a.out.as_deref().unwrap_or("")), ".fig, .penpot and .figcraft output");
+            return unchecked(&format!("--out {}", a.out.as_deref().unwrap_or("")), ".fig, .penpot and .neoxe output");
         }
         _ => {}
     }
@@ -381,39 +356,24 @@ mod mcp_roots_tests {
         McpArgs {
             attach: attach.map(str::to_string),
             headless,
-            when_closed: None,
             timeout: None,
             automation_allow_servers: Vec::new(),
             roots: RootArgs { automation_read_root: own(read), automation_write_root: own(write) },
         }
     }
 
-    // #2740: plain `mcp` with the ArtCraft Launcher's switch on needs no roots (the agent folders
-    // stand in); with it off, or with --headless, both roots are still required (rule 18).
+    // Plain `mcp` and `--headless` need both roots (rule 18); `--attach` goes to the app.
     #[test]
-    fn plain_mcp_without_roots_runs_only_while_the_launcher_lets_agents_in() {
-        let on = || true;
-        let off = || false;
-        let never = || -> bool { panic!("the switch decides nothing here") };
-        assert!(matches!(mcp_plan(&args(None, false, &[], &[]), &off), Err(CliError::Usage(_))));
-        assert!(matches!(mcp_plan(&args(None, true, &[], &[]), &never), Err(CliError::Usage(_))), "--headless needs both roots");
-        assert!(matches!(mcp_plan(&args(Some("127.0.0.1:7979"), false, &[], &[]), &never), Ok(McpPlan::Attach { .. })));
-        // Needs a settings folder to find the app in; every test machine has a platform folder.
-        let Ok(McpPlan::Live(live)) = mcp_plan(&args(None, false, &["in"], &["out", "more"]), &on) else { panic!("live") };
-        assert_eq!(live.read_roots, [std::path::PathBuf::from("in")]);
-        assert_eq!(live.write_roots, [std::path::PathBuf::from("out"), std::path::PathBuf::from("more")], "every write root is kept");
-        assert!(matches!(mcp_plan(&args(None, false, &[], &[]), &on), Ok(McpPlan::Live(_))));
-        // `--when-closed` overrides the app's setting for this session.
-        let mut closed = args(None, false, &[], &[]);
-        closed.when_closed = Some(neoxe_engine::WhenAppClosed::Error);
-        let Ok(McpPlan::Live(live)) = mcp_plan(&closed, &on) else { panic!("live") };
-        assert_eq!(live.when_closed, Some(neoxe_engine::WhenAppClosed::Error));
+    fn mcp_needs_both_roots_unless_it_attaches() {
+        assert!(matches!(mcp_plan(&args(None, false, &[], &[])), Err(CliError::Usage(_))));
+        assert!(matches!(mcp_plan(&args(None, true, &[], &[])), Err(CliError::Usage(_))), "--headless needs both roots");
+        assert!(matches!(mcp_plan(&args(Some("127.0.0.1:7979"), false, &[], &[])), Ok(McpPlan::Attach { .. })));
     }
 
-    // #2783: every client configuration docs/mcp.md shows starts without the launcher's switch;
+    // #2783: every client configuration docs/mcp.md shows starts;
     // a placeholder folder that doesn't exist may fail, a missing flag may not.
     #[test]
-    fn documented_client_configurations_start_without_the_launcher() {
+    fn documented_client_configurations_start() {
         let docs = include_str!("../../../docs/mcp.md");
         let configs: Vec<Vec<String>> = docs
             .split("\"args\": ")
@@ -429,7 +389,7 @@ mod mcp_roots_tests {
         for args in configs {
             let argv = std::iter::once("neoxe-cli".to_string()).chain(args.iter().cloned()).map(Into::into).collect();
             let Ok(crate::args::Cli { command: crate::args::Command::Mcp(a), .. }) = crate::args::parse(argv) else { panic!("{args:?}") };
-            assert!(!matches!(mcp_plan(&a, &|| false), Err(CliError::Usage(_))), "{args:?}");
+            assert!(!matches!(mcp_plan(&a), Err(CliError::Usage(_))), "{args:?}");
         }
     }
 

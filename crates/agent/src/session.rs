@@ -85,7 +85,7 @@ impl Agent {
         let mut tools = neoxe_mcp::tool_definitions();
         tools.push(crate::skills::tool_definition());
         tools.push(crate::brief::tool_definition());
-        let session = format!("figcraft-{}", now_id());
+        let session = format!("neoxe-{}", now_id());
         Self {
             provider,
             messages: Vec::new(),
@@ -658,7 +658,7 @@ pub fn approval(tool: &str, args: &Value) -> Option<String> {
         "save_file" => Some("writes the document to a file".into()),
         "export" => Some("writes an export to a file".into()),
         "export_assets" => Some("writes assets into a project folder".into()),
-        "sync_mappings" => Some("reads or writes figcraft.connect.json".into()),
+        "sync_mappings" => Some("reads or writes neoxe.connect.json".into()),
         "compare_design" => Some("reads a capture from disk".into()),
         "component_mappings" => Some("reads a code project".into()),
         "run_command" => {
@@ -862,7 +862,7 @@ mod tests {
 
     #[test]
     fn the_conversation_round_trips_through_its_file() {
-        let dir = std::env::temp_dir().join(format!("figcraft-conv-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-conv-{}", std::process::id()));
         std::fs::create_dir_all(&dir).expect("dir");
         let path = dir.join("chat.context.json");
         let mut p = Provider::new("Go", ApiKind::OpenAiCompletions, "https://example.test/v1");

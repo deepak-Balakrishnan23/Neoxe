@@ -186,7 +186,7 @@ pub fn serve_listener(
     let done = ended.clone();
     let waiting: Waiting = Arc::default();
     let queued = waiting.clone();
-    std::thread::Builder::new().name("figcraft-control".into()).spawn(move || {
+    std::thread::Builder::new().name("neoxe-control".into()).spawn(move || {
         let mut workers = Vec::new();
         let budget = Arc::new(AtomicUsize::new(0));
         let token: Arc<str> = token.into();
@@ -253,7 +253,7 @@ fn spawn_connection(
     let Ok(handle) = stream.try_clone() else { return };
     let idle: Idle = Arc::new(Mutex::new(Some(Instant::now())));
     let (budget, mine, token, roots, waiting) = (budget.clone(), idle.clone(), gates.token.clone(), gates.roots.cloned(), gates.waiting.clone());
-    match std::thread::Builder::new().name("figcraft-control-conn".into()).spawn(move || {
+    match std::thread::Builder::new().name("neoxe-control-conn".into()).spawn(move || {
         let close = stream.try_clone();
         let _ = serve_with_events(stream, Some(&token), roots, Some(&waiting), queue, ctx, events, &budget, &mine, timeout);
         // The worker keeps a handle on the socket until the next connection reaps it: close it now,
@@ -508,72 +508,6 @@ impl Ui<'_> {
             Err(failure) => json!({"id": id, "ok": false, "error": timeout_message(&failure, needs_frame, waits)}),
         })
     }
-}
-
-/// A request of the agents channel: the framework's control server (`AgentLink`) signed its client
-/// in with the challenge handshake and hands each request over with where its reply goes.
-pub type AgentRequest = craft_automation::control::ControlRequest;
-
-/// The agents channel's requests going to the UI ([`forward_agents`]). Dropping it does what
-/// [`Running::stop`] does for `--control`: requests still queued are cancelled, so none runs after
-/// the link stopped, and no new one is queued.
-pub struct Forwarding {
-    waiting: Waiting,
-}
-
-impl Drop for Forwarding {
-    fn drop(&mut self) {
-        let mut waiting = self.waiting.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        waiting.closed = true;
-        for gate in waiting.gates.drain(..) {
-            gate.cancel_if_open();
-        }
-    }
-}
-
-/// Serve the agents channel's `requests` the way `--control` serves its lines: each on a thread of
-/// its own (the framework's server answers each connection in turn, at most eight at once), queued
-/// for the UI confined to the folders `roots` gives when it arrives (`None`: the app's own), and
-/// answered within the request's deadline; `events.poll` waits on the shared log, without the UI.
-pub fn forward_agents(
-    requests: std::sync::mpsc::Receiver<AgentRequest>,
-    roots: impl Fn() -> Option<Arc<Roots>> + Send + Sync + 'static,
-    queue: Queue,
-    ctx: CtxSlot,
-    events: Arc<EventLog>,
-) -> std::io::Result<Forwarding> {
-    let waiting: Waiting = Arc::default();
-    let gates = waiting.clone();
-    let roots = Arc::new(roots);
-    std::thread::Builder::new().name("figcraft-agents".into()).spawn(move || {
-        for request in requests {
-            let (gates, roots, queue, ctx, events) = (gates.clone(), roots.clone(), queue.clone(), ctx.clone(), events.clone());
-            let spawned = std::thread::Builder::new().name("figcraft-agents-request".into()).spawn(move || {
-                // The server gave up on it while it was on its way: it must not run.
-                if !request.dispatch.start() {
-                    return;
-                }
-                let waits = request.deadline.map_or(TIMEOUT, |at| at.saturating_duration_since(Instant::now())).min(MAX_TIMEOUT);
-                let reply = if request.method == "events.poll" {
-                    match event_poll(&events, &request.params) {
-                        Ok(result) => json!({"ok": true, "result": result}),
-                        Err(error) => json!({"ok": false, "error": error}),
-                    }
-                } else {
-                    let ui = Ui { queue: &queue, ctx: &ctx, waiting: Some(&gates) };
-                    match ui.run(Value::Null, request.method, request.params, roots(), waits, &|| {}) {
-                        Ran::Reply(reply) | Ran::Full(reply) | Ran::Stopped(reply) => reply,
-                    }
-                };
-                // The client may have gone meanwhile: nobody to tell.
-                let _ = request.reply.send(reply);
-            });
-            if let Err(e) = spawned {
-                log::error!("agents request thread: {e}");
-            }
-        }
-    })?;
-    Ok(Forwarding { waiting })
 }
 
 /// `events.poll {after?, timeoutMs?, topics?, limit?}`: read the shared log, waiting up to 25 s.

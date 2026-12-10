@@ -86,7 +86,7 @@ fn a_tab_with_a_file_of_its_own_still_asks() {
     let (mut s, script, mut server, me) = joined();
     push(&script, vec![Event::Hosting(HostInfo::default())]);
     s.live_poll();
-    s.ds_mut().unwrap().path = Some("team.figcraft".into());
+    s.ds_mut().unwrap().path = Some("team.neoxe".into());
     edit_and_confirm(&mut s, &script, &mut server, me);
     assert!(s.ds().unwrap().is_dirty(), "the file on this computer is behind");
 }

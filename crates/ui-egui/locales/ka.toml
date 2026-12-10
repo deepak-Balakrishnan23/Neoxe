@@ -1,7 +1,7 @@
 # NeoXe interface strings: Georgian.
 #
-# Written with AI assistance (Claude) from the meaning of each English string, following the glossary
-# the Craft apps share, and reviewed by a native Georgian speaker; kept as a draft until a maintainer
+# Written with AI assistance (Claude) from the meaning of each English string, following the shared glossary
+# and reviewed by a native Georgian speaker; kept as a draft until a maintainer
 # changes its status. Brand names and keyboard glyphs stay as they are. Georgian has no letter case,
 # and a noun after a numeral stays singular, so counts read "შრე: {n}" and plural entries give the
 # same text for one and other. See docs/translating.md.
@@ -87,8 +87,6 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "Add stroke" = "კონტურის დამატება"
 "Add variant" = "ვარიანტის დამატება"
 "Add variant with a new value" = "ვარიანტის დამატება ახალი მნიშვნელობით"
-"AI agents" = "AI აგენტები"
-"AI agents…" = "AI აგენტები…"
 "Agent quick actions" = "აგენტის სწრაფი მოქმედებები"
 "Allow" = "დაშვება"
 "Always check with a screenshot" = "ყოველთვის შემოწმება ეკრანის ანაბეჭდით"
@@ -751,7 +749,7 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "Drop to open" = "ჩააგდეთ გასახსნელად"
 "Drop shadow" = "ჩრდილი"
 "Drop to use this image" = "ჩააგდეთ ამ გამოსახულების გამოსაყენებლად"
-"Dual-licensed MIT OR Apache-2.0. Based on FigCraft by the ArtCraft team and community." = "ორმაგი ლიცენზია: MIT OR Apache-2.0. შექმნილია ArtCraft-ის გუნდისა და საზოგადოების მიერ."
+"Dual-licensed MIT OR Apache-2.0." = "ორმაგი ლიცენზია: MIT OR Apache-2.0."
 "Duo" = "დუო"
 "Duration" = "ხანგრძლივობა"
 "Duplicate" = "დუბლირება"
@@ -765,7 +763,6 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "Edit colour" = "ფერის რედაქტირება"
 "Edit comment" = "კომენტარის რედაქტირება"
 "Edit dev resource" = "დეველოპერის რესურსის რედაქტირება"
-"Edit in PhotoCraft" = "რედაქტირება PhotoCraft-ში"
 "Edit link" = "რედაქტირების ბმული"
 "Edit link copied" = "რედაქტირების ბმული დაკოპირდა"
 "Edit padding on all sides" = "შიდა დაშორების რედაქტირება ყველა მხარეს"
@@ -895,7 +892,6 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "Frame selection" = "მონიშნულის ჩარჩოში მოქცევა"
 "Frame tools" = "ჩარჩოს ხელსაწყოები"
 "Frames" = "ჩარჩოები"
-"Free fonts come from Google Fonts and Noto, through jsDelivr and GitHub. Each file is checked against the font index before it is installed into the font folder the Craft apps share. Nothing is downloaded until you allow it." = "უფასო შრიფტები Google Fonts-იდან და Noto-დან მოდის, jsDelivr-ისა და GitHub-ის გავლით. თითოეული ფაილი შრიფტების ინდექსთან მოწმდება, სანამ Craft-აპების საერთო შრიფტების საქაღალდეში დაინსტალირდება. სანამ არ დაუშვებთ, არაფერი ჩამოიტვირთება."
 "From" = "საწყისი"
 "From the library \"{name}\": read-only" = "ბიბლიოთეკიდან „{name}“: მხოლოდ წასაკითხად"
 "From {name}" = "წყარო: {name}"
@@ -1013,7 +1009,7 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "Intensity" = "ძალა"
 "Interaction" = "ურთიერთქმედება"
 "Interactions" = "ურთიერთქმედებები"
-"Interface design and prototyping. A free, open-source, clean-room design tool written from scratch in Rust." = "ინტერფეისის დიზაინი და პროტოტიპირება. უფასო, ღია კოდის, დამოუკიდებლად (clean-room) შექმნილი დიზაინის ხელსაწყო, ნულიდან დაწერილი Rust-ზე, ArtCraft Crafting Apps-ის ნაწილი."
+"Interface design and prototyping. A free, open-source, clean-room design tool written from scratch in Rust." = "ინტერფეისის დიზაინი და პროტოტიპირება. უფასო, ღია კოდის, დამოუკიდებლად (clean-room) შექმნილი დიზაინის ხელსაწყო, ნულიდან დაწერილი Rust-ზე."
 "Interface size" = "ინტერფეისის ზომა"
 "Intersect" = "გადაკვეთა"
 "Intersects" = "გადაკვეთები"
@@ -1246,7 +1242,7 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "No other pages" = "სხვა გვერდები არ არის"
 "No paints" = "საღებავების გარეშე"
 "No plugins on {server}." = "{server}-ზე პლაგინები არ არის."
-"No plugins yet. Import a development plugin from its figcraft-plugin.json." = "პლაგინები ჯერ არ არის. დეველოპერის პლაგინის იმპორტი მოახდინეთ მისი figcraft-plugin.json-იდან."
+"No plugins yet. Import a development plugin from its neoxe-plugin.json." = "პლაგინები ჯერ არ არის. დეველოპერის პლაგინის იმპორტი მოახდინეთ მისი neoxe-plugin.json-იდან."
 "No preferred components" = "სასურველი კომპონენტების გარეშე"
 "No preset" = "პრესეტის გარეშე"
 "No saved versions yet. Save a version to mark a point in your work you can come back to." = "შენახული ვერსიები ჯერ არ არის. შეინახეთ ვერსია, რომ მონიშნოთ თქვენი სამუშაოს წერტილი, სადაც შეგიძლიათ დაბრუნდეთ."
@@ -1401,7 +1397,6 @@ status = "draft — reviewed by a native speaker, awaiting a maintainer's approv
 "People join from anywhere with a code. The file is kept on {server} while you share it." = "ადამიანები ნებისმიერი ადგილიდან კოდით უერთდებიან. სანამ აზიარებთ, ფაილი {server}-ზე ინახება."
 "People on your network join with a code. Nothing goes through a server." = "თქვენი ქსელის ადამიანები კოდით უერთდებიან. სერვერზე არაფერი გადის."
 "Phone" = "ტელეფონი"
-"PhotoCraft couldn't be started, so the image is shown in its folder: save it from any image editor to update the layer." = "PhotoCraft-ის გაშვება ვერ მოხერხდა, ამიტომ სურათი მის საქაღალდეშია ნაჩვენები: შრის გასაახლებლად შეინახეთ ის ნებისმიერ გრაფიკულ რედაქტორში."
 "Pick color" = "ფერის არჩევა"
 "Pick color (I)" = "ფერის აღება (I)"
 "Pick one font family first" = "ჯერ აირჩიეთ ერთი შრიფტის ოჯახი"

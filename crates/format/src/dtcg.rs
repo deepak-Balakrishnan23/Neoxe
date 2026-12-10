@@ -16,7 +16,7 @@ use neoxe_doc::{Collection, Mode, Variable, VariableType, VariableValue, Variabl
 use serde_json::{Map, Value, json};
 
 /// The `$extensions` key NeoXe keeps modes and the types DTCG lacks under.
-pub const EXTENSION: &str = "ai.storyteller.figcraft";
+pub const EXTENSION: &str = "com.neoxe.app";
 /// How deep groups are read.
 const MAX_DEPTH: usize = 32;
 /// How many warnings a read lists one by one.

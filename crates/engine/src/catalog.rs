@@ -164,7 +164,6 @@ pub static MENU: &[MenuItem] = &[
     // NeoXe's own (in `OWN`): the way into crop mode that the Design panel also offers.
     m!("Object", "Crop image", "image.crop"),
     m!("Object", "Vectorize", "image.vectorize"),
-    m!("Object", "Edit in PhotoCraft", "image.editInPhotoCraft"),
     m!("Object", SEP, ""),
     m!("Object", "Bring to front", "arrange.front"),
     m!("Object", "Bring forward", "arrange.forward"),
@@ -316,7 +315,7 @@ pub fn items() -> impl Iterator<Item = &'static MenuItem> {
 
 /// Items the parity count leaves out (as it does the `collab.` ones): NeoXe's own, and the
 /// navigation bar's auto-hide, whose place in the reference menu isn't recorded here.
-const OWN: [&str; 12] = [
+const OWN: [&str; 11] = [
     "edit.duplicateAsInstances",
     "file.exportPrototypeHtml",
     "file.newFromTemplate",
@@ -325,7 +324,6 @@ const OWN: [&str; 12] = [
     "text.missingFonts",
     "text.calculate",
     "image.crop",
-    "image.editInPhotoCraft",
     "text.directionAuto",
     "view.autoHideNavBar",
     "pref.liveDrag",

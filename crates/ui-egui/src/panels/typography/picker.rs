@@ -2,7 +2,7 @@ use super::{Align2, CornerRadius, Icon, Id, Rect, Sense, Tokens, Ui, icons, pos2
 
 // ---- Font picker ----
 
-const RECENT_KEY: &str = "figcraft_recent_fonts";
+const RECENT_KEY: &str = "neoxe_recent_fonts";
 
 const ROW: f32 = 26.0;
 

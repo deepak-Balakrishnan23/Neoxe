@@ -607,8 +607,8 @@ fn hebrew_tags_and_plurals() {
 
 #[test]
 fn the_built_in_hebrew_face_draws_the_hebrew_catalog() {
-    if !neoxe_text::CRAFT_FONTS.iter().any(|f| f.family == "Noto Sans Hebrew" && f.style == "Regular") {
-        eprintln!("built without craft-fonts' Noto Sans Hebrew; skipping");
+    if !neoxe_text::EMBEDDED_FONTS.iter().any(|f| f.family == "Noto Sans Hebrew" && f.style == "Regular") {
+        eprintln!("built without the bundled fonts' Noto Sans Hebrew; skipping");
         return;
     }
     let Some(face) = neoxe_text::face_with_char('א', &["Noto Sans Hebrew"]) else {
@@ -631,8 +631,8 @@ fn the_built_in_hebrew_face_draws_the_hebrew_catalog() {
 
 #[test]
 fn the_built_in_arabic_face_draws_the_arabic_catalog() {
-    if !neoxe_text::CRAFT_FONTS.iter().any(|f| f.family == "Noto Sans Arabic" && f.style == "Regular") {
-        eprintln!("built without craft-fonts' Noto Sans Arabic; skipping");
+    if !neoxe_text::EMBEDDED_FONTS.iter().any(|f| f.family == "Noto Sans Arabic" && f.style == "Regular") {
+        eprintln!("built without the bundled fonts' Noto Sans Arabic; skipping");
         return;
     }
     let Some(face) = neoxe_text::face_with_char('ع', &["Noto Sans Arabic"]) else {
@@ -653,12 +653,12 @@ fn the_built_in_arabic_face_draws_the_arabic_catalog() {
     assert!(missing.is_empty(), "Arabic catalog glyphs missing from the embedded face: {missing:?}");
 }
 
-/// Release builds embed craft-fonts' Noto Sans Georgian (`theme::install_fonts`' built-in faces),
+/// Release builds embed the bundled fonts' Noto Sans Georgian (`theme::install_fonts`' built-in faces),
 /// since Inter and egui's fonts have no Georgian: it draws every Georgian letter the catalog uses.
 #[test]
 fn the_built_in_georgian_face_draws_the_georgian_catalog() {
     let Some(face) = neoxe_text::find_face("Noto Sans Georgian", "Regular").filter(|f| f.family == "Noto Sans Georgian") else {
-        eprintln!("built without craft-fonts' Noto Sans Georgian; skipping");
+        eprintln!("built without the bundled fonts' Noto Sans Georgian; skipping");
         return;
     };
     let ka = &LANGS[LANGS.iter().position(|l| l.code == "ka").unwrap()];

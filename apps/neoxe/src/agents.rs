@@ -1,33 +1,16 @@
-//! The control channel's tokens, and agents in the open window through the ArtCraft Launcher's
-//! switch (#2963).
-//!
-//! While the launcher's *Let AI agents use Craft apps* names NeoXe (with the suite's `AI-MCP`
-//! flag), the framework's link (`neoxe_ui_egui::agents`, over `craft_automation::agents::AgentLink`)
-//! serves an agents channel on loopback with a token, the challenge handshake and
-//! `agent-connection.json` in the settings folder, where `neoxe-cli mcp` finds it; it stops, and
-//! the file goes, when the switch turns off. NeoXe only forwards its requests to its own control
-//! methods ([`link`]), each confined to the agent folders (`Documents/ArtCraft/Agents/NeoXe`
-//! unless Preferences name others), or to the app's own automation roots when it was started with
-//! some. NeoXe has no agents switch of its own: the launcher's is the person's consent for every
-//! Craft app.
-//!
-//! `--control PORT` still opens NeoXe's own channel on that port for scripts ([`serve_port`]),
-//! with a token too; such a window takes no agents through the switch.
+//! The control channel and its tokens: `--control PORT` opens NeoXe's own channel on that port
+//! for scripts and `neoxe-cli mcp --attach` ([`serve_port`]), with a token.
 
 use std::ffi::OsString;
 use std::net::TcpListener;
-use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, PoisonError};
+use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
-use craft_control::agents::AgentSwitch;
 use craft_control::auth;
-use neoxe_engine::events::EventLog;
 use neoxe_engine::file_access::Roots;
-use neoxe_ui_egui::ControlRequest;
-use neoxe_ui_egui::agents::{Agents, Folders, LAUNCHER_APP_ID};
 
-use crate::control_server::{self, Running};
+use crate::control_server::Running;
 
 /// The app's name in messages.
 const APP_NAME: &str = "NeoXe";
@@ -90,37 +73,6 @@ fn serve_port_with(app: &auth::App, write_token: WriteToken, port: u16, busy: Du
     serve(listener, token, None).map_err(|e| format!("can't start the control server: {e}"))
 }
 
-/// Where agent requests go in this app: the UI's control queue, woken through `ctx`, with the
-/// session's event log for `events.poll`.
-pub struct Sink {
-    pub queue: Arc<Mutex<Vec<ControlRequest>>>,
-    pub ctx: Arc<Mutex<Option<egui::Context>>>,
-    pub events: Arc<EventLog>,
-}
-
-/// The window's agents link: it keeps its token and connection file in `settings_dir`, follows
-/// `switch`, and hands the requests of each server it starts to [`control_server::forward_agents`].
-/// Each request runs confined to the agent folders, or with `own_roots` (the app was started with
-/// automation roots) to the app's own roots, as before.
-pub fn link(settings_dir: Option<PathBuf>, switch: AgentSwitch, own_roots: bool, sink: Sink) -> Agents {
-    let version = format!("{APP_NAME} {}", env!("CARGO_PKG_VERSION"));
-    let forward = move |requests, folders: Folders| -> Option<Box<dyn std::any::Any>> {
-        let roots = move || (!own_roots).then(|| folders.lock().unwrap_or_else(PoisonError::into_inner).clone());
-        match control_server::forward_agents(requests, roots, sink.queue.clone(), sink.ctx.clone(), sink.events.clone()) {
-            Ok(forwarding) => Some(Box::new(forwarding)),
-            Err(e) => {
-                log::error!("agents: can't forward the agents channel's requests: {e}");
-                None
-            }
-        }
-    };
-    Agents::new(settings_dir, version, switch, Box::new(forward))
-}
-
-/// The launcher's switch for NeoXe; `wake` asks the window for a frame when it changes.
-pub fn switch(wake: impl Fn() + Send + 'static) -> AgentSwitch {
-    AgentSwitch::watch(LAUNCHER_APP_ID, wake)
-}
 
 #[cfg(test)]
 #[path = "agents_tests.rs"]

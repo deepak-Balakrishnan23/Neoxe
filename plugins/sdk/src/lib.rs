@@ -236,7 +236,7 @@ pub fn http_request(method: &str, url: &str) -> Result<Value> {
     serde_json::from_str(&reply).map_err(|e| e.to_string())
 }
 
-/// The body of `figcraft_run` (use [`entry!`]): read the input, run `f`, hand back its output.
+/// The body of `neoxe_run` (use [`entry!`]): read the input, run `f`, hand back its output.
 pub fn run_plugin(input_len: i32, f: fn(Input) -> Result<Value>) -> i32 {
     let input = host::reply();
     let input = input.get(..usize::try_from(input_len).unwrap_or(0)).unwrap_or(&input);
@@ -258,7 +258,7 @@ pub fn run_plugin(input_len: i32, f: fn(Input) -> Result<Value>) -> i32 {
 macro_rules! entry {
     ($f:path) => {
         #[unsafe(no_mangle)]
-        pub extern "C" fn figcraft_run(input_len: i32) -> i32 {
+        pub extern "C" fn neoxe_run(input_len: i32) -> i32 {
             $crate::run_plugin(input_len, $f)
         }
     };
@@ -272,7 +272,7 @@ mod host {
     use alloc::vec::Vec;
 
     mod sys {
-        #[link(wasm_import_module = "figcraft")]
+        #[link(wasm_import_module = "neoxe")]
         unsafe extern "C" {
             pub fn call(cmd: *const u8, cmd_len: usize, params: *const u8, params_len: usize) -> i32;
             pub fn selection() -> i32;

@@ -125,8 +125,7 @@ impl Session {
             Ok(_) => {
                 self.after_command(spec, before);
                 self.apply_view_prefs();
-                // A save brought in from another app (`image.syncEdits`) is no command of the user's to repeat.
-                if spec.history && id != "edit.repeat" && id != "image.syncEdits" {
+                if spec.history && id != "edit.repeat" {
                     self.last_command = Some((id.to_string(), params.clone()));
                 }
                 // Imported bytes already live in the document, and a capture is only read: a

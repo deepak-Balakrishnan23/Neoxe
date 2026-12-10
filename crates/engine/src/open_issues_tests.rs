@@ -14,7 +14,7 @@ const PNG: [u8; 67] = [
 ];
 
 fn file(name: &str, damage: bool) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-open-issues-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-open-issues-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut d = Document::new("Pics");
     neoxe_format::add_image(&mut d, PNG.to_vec()).unwrap();
@@ -24,7 +24,7 @@ fn file(name: &str, damage: bool) -> std::path::PathBuf {
         let at = bytes.windows(PNG.len()).position(|w| w == PNG).unwrap();
         bytes[at + 30] ^= 0xff;
     }
-    let path = dir.join("pics.figcraft");
+    let path = dir.join("pics.neoxe");
     std::fs::write(&path, bytes).unwrap();
     path
 }

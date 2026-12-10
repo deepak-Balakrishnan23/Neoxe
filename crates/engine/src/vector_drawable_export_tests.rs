@@ -54,7 +54,7 @@ fn a_one_off_export_returns_the_drawable_and_its_warnings() {
 #[test]
 fn a_path_ending_in_xml_picks_the_format() {
     let (mut s, f) = session();
-    let dir = std::env::temp_dir().join(format!("figcraft-vd-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-vd-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("badge.xml");
     let r = s.execute("file.export", &json!({"ids": [f], "path": path.to_string_lossy()})).unwrap();

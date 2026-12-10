@@ -638,7 +638,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "pref.agents",
             "Agent settings",
-            "{controlPort?: 0-65535 (0: any free port), readRoot?: folder agents open files from (empty: the agent folder), writeRoot?: folder agents save to (empty: the agent folder), whenAppClosed?: launch|headless|error, allowedServers?: [ws://host:port/ or wss://host/path/ (no query or key; empty: agents reach no server)]} → the agent settings: what agents the ArtCraft Launcher's switch lets into the open window may do; only the person changes them, never a request confined to automation roots (an agent's)",
+            "{controlPort?: 0-65535 (0: any free port), readRoot?: folder agents open files from (empty: the agent folder), writeRoot?: folder agents save to (empty: the agent folder), whenAppClosed?: launch|headless|error, allowedServers?: [ws://host:port/ or wss://host/path/ (no query or key; empty: agents reach no server)]} → the agent settings: what agents may do; only the person changes them, never a request confined to automation roots (an agent's)",
             false,
             pref_agents
         ),

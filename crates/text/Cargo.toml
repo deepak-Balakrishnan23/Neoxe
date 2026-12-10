@@ -3,7 +3,7 @@ name = "neoxe-text"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
-description = "NeoXe text: font database (embedded craft-fonts + system fonts), shaping, line layout, glyph outlines"
+description = "NeoXe text: font database (embedded bundled fonts + system fonts), shaping, line layout, glyph outlines"
 
 [lints]
 workspace = true
@@ -34,7 +34,7 @@ log = { workspace = true }
 # `get_descriptors` takes ownership of the array correctly (20.x and 21.x leak it on every scan);
 # it brings core-foundation 0.10, core-graphics 0.25 and core-graphics-types 0.2 beside the older
 # versions other crates use. Pinned exactly: review the diff before bumping.
-# The suite's font store folder (fonts installed by any Craft app) is scanned with the system's.
+# The shared font store folder is scanned with the system's.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 craft-font-catalog = { workspace = true }
 

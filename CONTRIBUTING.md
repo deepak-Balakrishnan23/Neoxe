@@ -94,7 +94,7 @@ passed.
 - UI icons: `crates/ui-egui/src/icons.rs`. Phosphor path data is vendored in
   `assets/icons/phosphor/`; the icons Phosphor has no equivalent for are drawn in code.
 - App icon: `assets/app-icon/neoxe.svg`. `cargo xtask icon` renders the PNGs and `.ico`.
-- Fonts are an optional build input (`CRAFT_FONTS_DIR`, wired in `.cargo/config.toml`, embedded by
+- Fonts are an optional build input (`NEOXE_FONTS_DIR`, wired in `.cargo/config.toml`, embedded by
   `crates/text/build.rs`). Without it, system fonts are scanned at runtime.
 - Run with a control channel: `cargo run -p neoxe -- --control <port> [file]`, then drive it with
   JSON lines (`engine.execute`, `ui.screenshot`).

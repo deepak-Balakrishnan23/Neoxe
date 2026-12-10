@@ -361,7 +361,7 @@ fn reconnecting_can_be_told_to_try_now_and_shows_as_disconnected() {
 
 #[test]
 fn confined_reconnect_reaches_only_an_allowed_server() {
-    let dir = std::env::temp_dir().join(format!("figcraft-reconnect-allow-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-reconnect-allow-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let roots = |server: &str| {
         Arc::new(crate::file_access::Roots::new(&[], &[dir.to_string_lossy().into_owned()]).unwrap().with_allowed_servers(vec![server.into()]))

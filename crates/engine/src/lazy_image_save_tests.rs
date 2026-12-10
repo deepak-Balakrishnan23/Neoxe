@@ -18,10 +18,10 @@ fn png(r: u8, g: u8, b: u8) -> Vec<u8> {
 
 #[test]
 fn in_place_save_pins_undo_only_lazy_images_before_replacing_backing_file() {
-    let dir = std::env::temp_dir().join(format!("figcraft-engine-lazy-undo-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-engine-lazy-undo-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("undo-pin.figcraft");
+    let path = dir.join("undo-pin.neoxe");
     let path_str = path.to_string_lossy().to_string();
 
     // Save a file with two images.
@@ -65,7 +65,7 @@ fn in_place_save_pins_undo_only_lazy_images_before_replacing_backing_file() {
 
 #[test]
 fn streaming_open_and_save_respect_automation_roots() {
-    let dir = std::env::temp_dir().join(format!("figcraft-engine-lazy-roots-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-engine-lazy-roots-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let allowed = dir.join("allowed");
     let outside = dir.join("outside");
@@ -75,8 +75,8 @@ fn streaming_open_and_save_respect_automation_roots() {
     let mut doc = neoxe_doc::Document::new("Confined");
     let raw = png(5, 15, 25);
     let (hash, _, _) = neoxe_format::add_image(&mut doc, raw.clone()).unwrap();
-    let inside_path = allowed.join("ok.figcraft");
-    let outside_path = outside.join("nope.figcraft");
+    let inside_path = allowed.join("ok.neoxe");
+    let outside_path = outside.join("nope.neoxe");
     neoxe_format::save_file(&doc, &inside_path, None).unwrap();
     neoxe_format::save_file(&doc, &outside_path, None).unwrap();
 
@@ -91,7 +91,7 @@ fn streaming_open_and_save_respect_automation_roots() {
         // Writing outside root is refused.
         assert!(crate::file_access::save_native_file(&outside_path, &loaded.doc, None, &[], &[], &[], || Ok(())).is_err());
         // Writing inside root succeeds.
-        let saved_copy = allowed.join("copy.figcraft");
+        let saved_copy = allowed.join("copy.neoxe");
         crate::file_access::save_native_file(&saved_copy, &loaded.doc, None, &[], &[], &[], || Ok(())).unwrap();
         assert!(saved_copy.exists());
     });
@@ -101,10 +101,10 @@ fn streaming_open_and_save_respect_automation_roots() {
 
 #[test]
 fn in_place_save_aborts_if_undo_only_lazy_image_cannot_be_pinned() {
-    let dir = std::env::temp_dir().join(format!("figcraft-engine-lazy-pin-fail-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-engine-lazy-pin-fail-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("pin-fail.figcraft");
+    let path = dir.join("pin-fail.neoxe");
     let path_str = path.to_string_lossy().to_string();
 
     let mut init_doc = neoxe_doc::Document::new("PinFail");
@@ -140,10 +140,10 @@ fn in_place_save_aborts_if_undo_only_lazy_image_cannot_be_pinned() {
 
 #[test]
 fn in_place_save_pins_an_undo_image_whose_key_now_holds_other_bytes() {
-    let dir = std::env::temp_dir().join(format!("figcraft-engine-lazy-rekey-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-engine-lazy-rekey-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("rekey.figcraft");
+    let path = dir.join("rekey.neoxe");
     let path_str = path.to_string_lossy().to_string();
 
     // A key that isn't a content hash, so equal keys don't promise equal bytes.

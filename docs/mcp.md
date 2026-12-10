@@ -14,42 +14,8 @@ The server lives in `crates/mcp` (`neoxe-mcp`) and is started by the CLI:
 
 | Command | Backend |
 |---|---|
-| `neoxe-cli mcp` | **The open app, through the ArtCraft Launcher**: while the launcher's *Settings › AI agents › Let AI agents use Craft apps* names NeoXe, each call goes to the open NeoXe window; while NeoXe is closed, *When NeoXe is closed* in Preferences decides (start it, headless, or an error). Without the switch: headless. |
-| `neoxe-cli mcp --when-closed launch\|headless\|error` | The same, with this choice instead of the one in Preferences while NeoXe is closed. |
-| `neoxe-cli mcp --headless` | **Headless**: an in-process engine session with one untitled document. No window; renders with the CPU renderer. |
+| `neoxe-cli mcp` | **Headless**: an in-process engine session with one untitled document. No window; renders with the CPU renderer. Needs both automation roots (below). `--headless` says the same and is kept for existing configurations. |
 | `neoxe-cli mcp --attach <port>` | **Attached** (deprecated, goes in a future release; it prints a line saying so): drives a running NeoXe app through its control channel (`neoxe --control <port>`). The user sees every change live. |
-
-**Through the ArtCraft Launcher.** The launcher's switch is the one place a person lets agents use
-the Craft apps; NeoXe has no agents switch of its own, and only the launcher writes MCP client
-configurations (its one `ArtCraft` entry reaches every app). While the switch names NeoXe (with
-the suite's `AI-MCP` flag on), the app serves an agents channel on loopback (any free port, or the
-Control Port set in Preferences) with a token kept in an owner-only file in its settings folder, and
-publishes `agent-connection.json` there; `neoxe-cli mcp` reads that file before every call and
-signs in with the challenge handshake (the window proves it holds the token first, and the token
-never crosses the wire), so the client's configuration holds no port and no token, and the app may
-start, quit or restart while the client stays connected. Turning the switch off stops the channel,
-cancels requests still waiting for the window and removes the file, with no restart; a port that is
-taken is tried again every few seconds. A Nightly never listens, and neither does a window started
-with `--control` (that channel is for scripts). The link, the handshake and the connection file are
-the suite's (craft-libs `craft_automation::agents::AgentLink`), the same in every Craft app. The agents
-channel takes requests of up to 1 MiB and answers with up to 8 MiB: put large images in a file in the
-agent folder and open it rather than sending them inline.
-
-What agents ask the window to read or write is confined to the agent folders: the folders set in
-*Preferences › AI agents* (shown with the launcher's switch, as every Craft app shows it), or
-`Documents/ArtCraft/Agents/NeoXe` (made when missing) for an empty one, unless the app was started
-with automation roots of its own, which apply instead. Agents can't change these settings
-(`pref.agents` refuses a request confined to automation roots). A call that finds no window follows
-*When NeoXe is closed*: start NeoXe and wait for it (the default), a session without a window,
-or an error that asks to open NeoXe. A session without a window uses the automation roots given
-to the command, or else the agent folders. Without the switch, plain `mcp` runs headless and needs
-both roots, as before. The `agent_folders` tool tells an agent which folders it may use.
-
-Agents in the open window reach no collaboration server unless the person allows one under
-*Servers agents can reach* on the same page (`pref.agents {allowedServers: [...]}`, empty by default;
-agents can't change it either). Each entry is a `ws://` or `wss://` server address with no query or
-key, and it lets agents join, publish, share online and reconnect on that server exactly as
-`--automation-allow-server` does below, without a restart.
 
 `--attach` (deprecated) also takes `host:port`. The control channel only listens on 127.0.0.1, and every
 connection shows the app's per-launch token first: `--attach` reads it from the token file the app
@@ -107,7 +73,7 @@ neoxe-cli mcp --automation-read-root /work/project --automation-write-root /work
   "args": ["mcp", "--automation-read-root", "/work/project", "--automation-write-root", "/work/project/out"]}}}
 ```
 
-The two flags (the other Craft apps take the same ones) keep an agent to the folders you give it.
+The two flags keep an agent to the folders you give it.
 Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
 
 - Every file a tool call reads must lie inside a **read root or a write root**; every file it writes
@@ -115,10 +81,8 @@ Each may be given more than once, as `--flag DIR` or `--flag=DIR`:
   and correct, for example `automation path rejected: /etc/x.png is outside the folders that may be
   written: /work/project/out`. Nothing is written and the server keeps serving.
 - Read and write authority are separate. With only `--automation-read-root` nothing can be written
-  to disk (`export` and the export commands without a `path` still return the bytes). Without the
-  ArtCraft Launcher's switch, or with `--headless`, headless MCP refuses to start unless both
-  `--automation-read-root` and `--automation-write-root` are supplied; with the switch on, a session
-  given no roots uses the agent folder.
+  to disk (`export` and the export commands without a `path` still return the bytes). Headless MCP
+  refuses to start unless both `--automation-read-root` and `--automation-write-root` are supplied.
   Attached MCP takes neither flag; the attached app's roots govern its file access.
 - The roots must be existing folders: a missing one, or a file, stops the server at startup.
   `initialize`'s `instructions` name the folders, so the agent knows where it may work.
@@ -232,10 +196,9 @@ The Linux AppImage bundles the CLI: `NeoXe.AppImage cli <args>` runs `neoxe-cli 
 ### Claude Code
 
 ```sh
-# headless (or, with the ArtCraft Launcher's agents switch on, the open app)
+# headless
 claude mcp add neoxe -- /path/to/neoxe-cli mcp --automation-read-root DIR --automation-write-root DIR
-# drive the running app (start it with: neoxe --control 7979); deprecated: plain `mcp` with the
-# launcher's switch on finds the open window
+# drive the running app (start it with: neoxe --control 7979); deprecated
 claude mcp add neoxe-app -- /path/to/neoxe-cli mcp --attach 7979
 ```
 
@@ -265,8 +228,7 @@ Or in a project's `.mcp.json`:
 On Windows, write the paths with doubled backslashes (`"C:\\Users\\me\\NeoXe\\neoxe-cli.exe"`)
 or forward slashes. A configuration from before 0.19 that passes only `["mcp"]` now stops at start
 (Claude Desktop says it failed to connect, and its log for the server reads `headless mcp requires
-both --automation-read-root and --automation-write-root`): add both roots, as above, or turn on the
-ArtCraft Launcher's agents switch for NeoXe.
+both --automation-read-root and --automation-write-root`): add both roots, as above.
 
 ## Conventions agents must know
 
@@ -420,21 +382,6 @@ ArtCraft Launcher's agents switch for NeoXe.
   blend along an edge) go to the nearest one kept. `detail` traces more pixels, keeps smaller
   specks and holds outlines closer to them. The layer is replaced, or hidden under the result with
   `keepOriginal`; one undo step. Returns `{ids}` (the groups), which become the selection.
-  `image.editInPhotoCraft {ids? (one layer), index?, path?}` (Edit in PhotoCraft) writes the
-  layer's top image fill (or fill `index`) as its original file to `path` (default a new file in
-  a `NeoXe image edits` folder only this user can reach: the temporary folder, or on Linux and the BSDs the runtime folder (`XDG_RUNTIME_DIR`) or `~/.cache`, which the write root must allow) and links the file to that fill;
-  it returns `{path, image, format}`. Linking the same fill again reopens its file. The desktop app opens the file in PhotoCraft; over MCP the
-  agent edits the file itself. `image.syncEdits` then puts every linked file saved since into its
-  fill, one undo step, keeping the fill's mode, crop and adjustments, and returns
-  `{updated: [{id, path}], errors}`. A missing file keeps its link until it is saved again; a
-  removed fill unlinks its file; fills have no identity, so when another fill of the layer shows the
-  image and the layer's fills changed since, no fill is guessed: the save waits until its fill can be
-  told apart again (an undo that brings the fills back puts it in) or is linked again. Linking without a
-  different `path` reopens the file when it is the layer's only link of that image that lost its
-  fill; with several, none is guessed: the fill gets a new file and the waiting saves stay in theirs.
-  A different `path` links the fill to that file instead, and the waiting save is no longer taken
-  in. A file holding a save not taken in yet is never written over: such a `path` is refused. A file written by a batch that fails is not
-  taken in as a save. A file that can't be decoded yet is read again at its next save. The desktop app runs it when it notices the save.
 - Text props (`fontFamily`, `fontStyle`, `fontSize`, `lineHeight`, `letterSpacing`, `textDecoration`,
   `textCase`, `textFills`, `fontVariations`…) apply to the whole layer, or to chars `start`..`end`
   when given (`text.style {id, start, end, …}` does the same). Styled ranges come back as
@@ -459,7 +406,7 @@ ArtCraft Launcher's agents switch for NeoXe.
   that many are tried, so the list may be short; saving then keeps the file's other records and
   its result carries a `warnings` entry saying the font record may be incomplete. On the desktop,
   `font.download {family}` installs a family whose `source` isn't null (Google Fonts, Noto) from
-  the font store, in the background: pinned, checksum-verified files into the Craft apps' shared
+  the font store, in the background: pinned, checksum-verified files into the shared
   font folder. It works only while the user has allowed downloading fonts, which only the user can
   do, in the app's Missing fonts window; otherwise it is refused. Call it again for its progress
   (`{state: downloading, done, total}`); once installed, the call fits the open document's text to
@@ -592,7 +539,7 @@ a later step can use `{"$step": 0, "field": "ids/0"}` to target the first match.
 | `export_assets {ids?, dir?, dryRun?}` | Write the selection's images and vectors into `dir` as files named by their content: see [Asset handoff](#asset-handoff). |
 | `compare_design {image, id?, density?, tolerance?}` | Compare a capture of the built page with a frame, on this computer: see [Visual verification](#visual-verification). |
 | `component_mappings {ids?, unmapped?, root?}` | Which code component each design component is: `import`, `name`, `source` (and `sourceFound` under `root`, default the server's folder), a ready `snippet`, `properties` with variants, and `values` that need translating. |
-| `sync_mappings {direction, path?}` | Apply a code repository's `figcraft.connect.json` to the open design (`import`) or write the design's mappings to it (`export`); `path` defaults to that file in the server's folder. |
+| `sync_mappings {direction, path?}` | Apply a code repository's `neoxe.connect.json` to the open design (`import`) or write the design's mappings to it (`export`); `path` defaults to that file in the server's folder. |
 | `select {ids}` | Replace the selection (`[]` deselects). |
 | `export {ids, format, scale \| size, path?, bleed?, cropMarks?, bleedMarks?, cmyk?, contentsOnly?, includeBoundingBox?, svgOutlineText?, svgIdAttribute?, svgSimplifyStroke?, vdCompat?, colorProfile?, quality?}` | png, jpg, svg, webp, pdf, xml (an Android Vector Drawable: `svgIdAttribute` writes `android:name`, `vdCompat` is `bestEffort` (default: approximated with a warning), `exact` (left out with a warning) or `ignore` (no warnings: overlapping layer opacity dropped, even-odd fills kept as `fillType="evenOdd"`, diamond gradients left out), and the result lists `warnings` for what was changed or left out), or `fig`: the whole file as `.fig`, experimental (see Exporting `.fig` files below); `size` is `2x`, `512w` or `512h`; `quality` is the JPG quality, 1 to 100 (default 90). The image covers what the layers paint (shadows towards their offset, strokes, unclipped children, a mask group's mask; hidden layers take no room; a slice is its area with everything under it, or only the frame or group it sits in while `contentsOnly` is on); `contentsOnly: false` also draws every other layer showing in that area, `includeBoundingBox` exports the layers' own boxes; SVG: `svgOutlineText: false` keeps `<text>`, `svgIdAttribute` writes unique ids from layer names, `svgSimplifyStroke: false` writes every stroke as an outline; png, jpg and webp: `colorProfile` is `sameAsFile` (default: the document's profile), `srgb` or `displayP3`, the pixels converted (out-of-gamut colors clip) and the file tagged for it (PNG: `sRGB` chunk, or ICC and `cICP` for Display P3; JPG: ICC profile; WebP: ICC profile for Display P3, none for sRGB) (SVG, XML and RGB PDF output are always sRGB; PDF with `cmyk` is DeviceCMYK). The same options go in export settings (`export.add` / `export.update`). PDF: frames one page each (sized in points), anything else together on one page; print options: `bleed` (points or a length like `"3mm"`, `"0.125in"`), crop and bleed marks, CMYK colour (see Exports below), also taken by `file.export`, `file.exportLayers`, `file.exportFramesPdf` and stored per export setting by `export.add` / `export.update`; `run_command` `file.exportFramesPdf {page?, path?}` writes every top-level frame of a page. Without `path`, images come back as MCP image content, SVG as text, XML as text followed by `{format, bytes, warnings}`. Layers' own export settings: `run_command` with `export.add` / `export.update {index, size?, suffix?, format?}` / `export.remove` and `file.exportLayers {ids?, dir?, assets?}` (every layer once per setting, named `<layer><suffix>.<format>`, a slash in a layer name making a folder; `assets: true` exports the Inspect tab's assets instead: icons as SVG, images as PNG; `layout: "flutter" | "ios" | "android"` exports the layers as PNGs in that app project's folders instead: `2.0x/` and `3.0x/` folders, an `.imageset` with `@2x`, `@3x` and `Contents.json`, or `drawable-mdpi` … `drawable-xxxhdpi`, names in lower snake case). |
 | `screenshot {ids?, scale?, maxSize?, window?}` | PNG of the page (with background) or of layers, scaled to fit `maxSize` (default 1600). `window: true` captures the app window in front when attached, a window id (see Windows below) that window. |
@@ -1700,7 +1647,7 @@ characters) or as DTCG design tokens
 (`format: "dtcg"`, format 2025.10: a group per collection, a token per variable nested by the `/`
 parts of its name, colours as `colorSpace`/`components` objects, numbers as px dimensions or plain
 numbers, aliases as `{group.token}`; strings, booleans, every mode's value and scopes under
-`$extensions.ai.storyteller.neoxe`; `mode` names the mode written as `$value`, else the default;
+`$extensions["com.neoxe.app"]`; `mode` names the mode written as `$value`, else the default;
 `warnings` lists what was left out), and
 returns `{text}` (or writes `path` and returns `{path}`). The JSON format also carries a top-level `textStyles` array beside `meta`, a NeoXe extension (the REST `styles` metadata has no values): each entry is what `style.list {type: "text"}` returns (`name`, `style`, `paragraph`, and `bound` holding the ids `meta.variables` is keyed by, which it holds only for the variables of the exported local collections, so a file's own export with `collections` left out of it names variables its `meta` lacks, and an import keeps such a binding on the style it replaces; an entry's `style` keys are snake_case and its `bound` keys camelCase, `bound.fontSize` binding `style.font_size`); CSS, Tailwind and Dart are variables only. `variable.import {variables}` (an object,
 JSON text or a path to a regular file of at most 256 MiB;
@@ -2126,7 +2073,7 @@ only: a host stops hosting it, a guest leaves it.
 
 Sandboxed WebAssembly plugins act through the same commands (see [`plugins.md`](plugins.md) for the
 manifest, the ABI and the Rust SDK). Driven with `run_command`: `plugin.import {path}` (a
-`figcraft-plugin.json` or its folder) or `plugin.import {manifest, wasm}` (the manifest as an
+`neoxe-plugin.json` or its folder) or `plugin.import {manifest, wasm}` (the manifest as an
 object or JSON text and the module as base64, for this session only), `plugin.list`,
 `plugin.remove {id}`, and `plugin.run {id, command?, params?, fuel?}`, which returns
 `{plugin, command, output, logs, calls, fuel, panel}`. A run is one undo step and is rolled back when it
@@ -2300,7 +2247,7 @@ permissions: without it nothing is downloaded); `plugin.directory.publish {path 
   `codeConnect.remove {id?, language?}` (no language: all). `codeConnect.export
   {path?}` → `{text, links}` (or writes the file): `{version: 1, links: [{component, language,
   importPath, name, template, source?, values?, notes?}]}`, sorted, meant to live in the code
-  repository as `figcraft.connect.json` (writing a file that's there keeps its other top-level keys
+  repository as `neoxe.connect.json` (writing a file that's there keeps its other top-level keys
   and the links of components this design doesn't have, so several designs can share one file; a
   file there that isn't a connect file it can read is left alone and the export refused); `codeConnect.import {json | path}` → `{linked, warnings}` links each
   entry to every component or set with that name (one undo step; at most 5,000 links and 4 MB;
@@ -2381,7 +2328,7 @@ permissions: without it nothing is downloaded); `plugin.directory.publish {path 
   the layers above them and those inside them: `{explicit, versions, rules: [{id, layer, text}],
   truncated?}` (`truncated`: too many layers to read every rule). Nothing is inferred from names or
   sizes, and stored values that aren't one of the three versions are ignored. `design_context` gives
-  the same for its target under `responsive`. Marks are layer data (`figcraft.viewport`, `figcraft.viewportGroup`), so they save and sync
+  the same for its target under `responsive`. Marks are layer data (`neoxe.viewport`, `neoxe.viewportGroup`), so they save and sync
   with no change to the file format. In the app, a frame's or section's Inspect tab has a **Screen sizes** section.
 - **Ready for dev:** frames at the top of a page or section, and sections, carry a handoff status
   (`node.set {devStatus: none|readyForDev|completed}`; other layers are refused a status).

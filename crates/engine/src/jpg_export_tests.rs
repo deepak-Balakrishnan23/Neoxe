@@ -83,7 +83,7 @@ fn a_bad_quality_is_refused_whatever_the_format() {
     let mut s = Session::new();
     let r = gradient_rect(&mut s);
     assert!(s.execute("file.export", &json!({"ids": [r], "format": "png", "vdCompat": "junk"})).is_err());
-    let png = std::env::temp_dir().join(format!("figcraft-bad-quality-{}.png", std::process::id()));
+    let png = std::env::temp_dir().join(format!("neoxe-bad-quality-{}.png", std::process::id()));
     for mut p in [json!({"format": "png"}), json!({"format": "webp"}), json!({"format": "svg"}), json!({"path": png.to_string_lossy()})] {
         p["ids"] = json!([r]);
         p["quality"] = json!(0);

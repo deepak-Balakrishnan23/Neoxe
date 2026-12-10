@@ -79,7 +79,7 @@ impl DetailWorker {
         let slot = Slot::default();
         let (done, rx) = std::sync::mpsc::channel();
         let (ctx, viewport, asks) = (ctx.clone(), ctx.viewport_id(), slot.clone());
-        let spawned = std::thread::Builder::new().name("figcraft-present-detail".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
+        let spawned = std::thread::Builder::new().name("neoxe-present-detail".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
             loop {
                 let (seq, ask) = {
                     let mut pending = lock(&asks);

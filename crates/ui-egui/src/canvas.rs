@@ -331,7 +331,7 @@ impl CanvasState {
                 let image = Arc::new(image);
                 match &mut self.texture {
                     Some(t) => t.set(Arc::clone(&image), filter),
-                    None => self.texture = Some(ctx.load_texture("figcraft-canvas", Arc::clone(&image), filter)),
+                    None => self.texture = Some(ctx.load_texture("neoxe-canvas", Arc::clone(&image), filter)),
                 }
                 self.tex_pixels = Some(image);
             }
@@ -555,7 +555,7 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
                 (*view, *at) = (around.view, of);
             }
             None => {
-                let t = ctx.load_texture("figcraft-canvas-surround", image, egui::TextureOptions::LINEAR);
+                let t = ctx.load_texture("neoxe-canvas-surround", image, egui::TextureOptions::LINEAR);
                 app.canvas.surround = Some((t, around.view, of));
             }
         }
@@ -674,7 +674,7 @@ fn accept_render(app: &mut FigApp, ctx: &egui::Context, done: Done, shown: Optio
                 texture.set(image, filter);
                 texture
             }
-            _ => ctx.load_texture("figcraft-highlighter-preview", image, filter),
+            _ => ctx.load_texture("neoxe-highlighter-preview", image, filter),
         };
         app.canvas.highlighter =
             Some(HighlighterTexture { texture, view: done.view, of: (done.uid, done.page), generation, coarse: done.coarse, seq: done.seq });

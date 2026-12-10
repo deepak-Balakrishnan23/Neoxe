@@ -76,9 +76,9 @@ fn restore_from_a_preview_is_one_undo_step() {
 
 #[test]
 fn preview_keeps_the_unsaved_state_and_saving_saves_the_document() {
-    let dir = std::env::temp_dir().join(format!("figcraft-vpreview-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-vpreview-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("preview.figcraft").to_string_lossy().to_string();
+    let path = dir.join("preview.neoxe").to_string_lossy().to_string();
     let (mut s, _) = setup();
     let three = count(&s);
     s.execute("file.save", &json!({"path": path})).unwrap();

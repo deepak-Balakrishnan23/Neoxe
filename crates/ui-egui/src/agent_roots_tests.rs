@@ -1,4 +1,4 @@
-//! A control request carrying roots (an agent let in by the ArtCraft Launcher's switch, #2740)
+//! A control request carrying roots (an agent's, #2740)
 //! reads and writes files only inside them, while the app itself runs without roots.
 
 use std::path::PathBuf;
@@ -14,7 +14,7 @@ use crate::control::{ControlReply, ControlRequest};
 use crate::{FigApp, NoServices};
 
 fn folder(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-agent-roots-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-agent-roots-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     dir
@@ -63,13 +63,13 @@ fn a_request_with_roots_saves_inside_them_and_nowhere_else() {
     let mut app = FigApp::new(Session::new(), Box::new(NoServices));
     assert!(app.automation_roots.is_none(), "the app itself has no roots");
 
-    let away = outside.join("away.figcraft");
+    let away = outside.join("away.neoxe");
     let rx = request(&mut app, "engine.execute", json!({"command": "file.saveAs", "params": {"path": away.display().to_string()}}), &roots);
     let refused = answer(&ctx, &mut app, &rx).unwrap_err();
     assert!(refused.contains("automation path rejected"), "a path outside the roots is refused: {refused}");
     assert!(!away.exists(), "nothing written outside the roots");
 
-    let here = inside.join("here.figcraft");
+    let here = inside.join("here.neoxe");
     let rx = request(&mut app, "engine.execute", json!({"command": "file.saveAs", "params": {"path": here.display().to_string()}}), &roots);
     let saved = answer(&ctx, &mut app, &rx);
     assert!(saved.is_ok(), "{saved:?}");
@@ -127,7 +127,7 @@ fn save_shortcut(ctx: &egui::Context, app: &mut FigApp, roots: Option<Arc<Roots>
 fn a_queued_shortcut_runs_confined_to_the_roots_of_the_request_that_sent_it() {
     let inside = folder("input-inside");
     let outside = folder("input-outside");
-    let file = outside.join("doc.figcraft");
+    let file = outside.join("doc.neoxe");
     let mut session = Session::new();
     session.execute("file.saveAs", &json!({"path": file.display().to_string()})).unwrap();
     let ctx = crate::framework::headless_context();
@@ -170,7 +170,7 @@ fn app_with_file(ctx: &egui::Context, file: &std::path::Path, time: &mut f64) ->
 fn a_deferred_field_save_keeps_the_roots_of_the_input_that_pressed_it() {
     let inside = folder("field-inside");
     let outside = folder("field-outside");
-    let file = outside.join("doc.figcraft");
+    let file = outside.join("doc.neoxe");
     let ctx = crate::framework::headless_context();
     let mut time = 0.0;
     let mut app = app_with_file(&ctx, &file, &mut time);

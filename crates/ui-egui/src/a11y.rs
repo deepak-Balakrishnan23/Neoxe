@@ -271,7 +271,7 @@ struct Shared {
 
 /// Run `f` on the running window's temporary `Shared` accessibility state.
 fn shared<R>(ctx: &Context, f: impl FnOnce(&mut Shared) -> R) -> R {
-    let id = Id::unique(("figcraft_a11y", ctx.viewport_id()));
+    let id = Id::unique(("neoxe_a11y", ctx.viewport_id()));
     ctx.data_mut(|d| f(d.get_temp_mut_or_default::<Shared>(id)))
 }
 
@@ -289,7 +289,7 @@ pub fn field_focused(ctx: &Context) -> bool {
 
 /// The frame number a field last spent its Escape on.
 fn escape_spent_id() -> Id {
-    Id::unique("figcraft_a11y_escape_spent")
+    Id::unique("neoxe_a11y_escape_spent")
 }
 
 /// Marks this frame's Escape as spent by a field ending its edit: the popover the field sits in

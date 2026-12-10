@@ -1,5 +1,4 @@
-//! The native `.neoxe` format (`.figcraft` before the rename; the same format under either
-//! name, so old files open unchanged — see [`DOC_EXT`]).
+//! The native `.neoxe` format (see [`DOC_EXT`]).
 //!
 //! A zip archive holding `document.json` (the [`Document`] as JSON, with a `format`/`version`
 //! header; layer fields at their default values are left out and read back as those defaults,
@@ -51,16 +50,9 @@ pub use streaming_save::{collect_live_images, save_file_with_history};
 
 /// The extension a Save writes.
 pub const DOC_EXT: &str = "neoxe";
-/// The extension NeoXe wrote before the rename. Still opened, never written.
-///
-/// Nothing inside the file changed with the name — [`FORMAT`] is still what it always was — so a
-/// `.figcraft` is a NeoXe document in full and needs no conversion. Keep reading both: renaming a
-/// file is the user's choice, not a condition of opening it.
-pub const LEGACY_DOC_EXT: &str = "figcraft";
-
-/// Whether `ext` (no leading dot, any case) names a NeoXe document, under either name.
+/// Whether `ext` (no leading dot, any case) names a NeoXe document.
 pub fn is_doc_ext(ext: &str) -> bool {
-    ext.eq_ignore_ascii_case(DOC_EXT) || ext.eq_ignore_ascii_case(LEGACY_DOC_EXT)
+    ext.eq_ignore_ascii_case(DOC_EXT)
 }
 
 mod compact;
@@ -940,7 +932,7 @@ pub fn save_file(doc: &Document, path: &std::path::Path, thumbnail_png: Option<&
 
 /// Write `bytes` to `path` through a staging file and one atomic rename, so a reader of `path`
 /// sees either the previous file or the complete new one, never a partial write. The staging file
-/// is a uniquely named sibling (`<path>.tmp-figcraft-<process id>-<counter>`) created exclusively
+/// is a uniquely named sibling (`<path>.tmp-neoxe-<process id>-<counter>`) created exclusively
 /// (`create_new`) and written through its own handle: a file or symlink that already exists at a
 /// staging name is never truncated or followed, and separate writers (also of separate processes)
 /// never share a staging file. On failure only the staging file this call created is removed, and
@@ -956,7 +948,7 @@ pub fn write_file_atomic(path: &std::path::Path, bytes: &[u8]) -> std::io::Resul
     // of a dead process that now shares our process id can collide, and the next counter won't.
     for _ in 0..3 {
         let mut name = path.as_os_str().to_os_string();
-        name.push(format!(".tmp-figcraft-{}-{}", std::process::id(), STAGING.fetch_add(1, Relaxed)));
+        name.push(format!(".tmp-neoxe-{}-{}", std::process::id(), STAGING.fetch_add(1, Relaxed)));
         let tmp = std::path::PathBuf::from(name);
         match std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp) {
             Ok(mut file) => {

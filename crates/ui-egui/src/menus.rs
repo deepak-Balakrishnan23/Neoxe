@@ -18,7 +18,7 @@ mod select_layer;
 mod tree;
 
 pub use clipboard::paste;
-use clipboard::{figcraft_svg_export, text_layers_text};
+use clipboard::{neoxe_svg_export, text_layers_text};
 use palette::palette;
 #[cfg(test)]
 pub(crate) use palette::{ActionRow, command_sections, palette_sections, recent_row, run_action};
@@ -130,7 +130,7 @@ pub fn invoke(app: &mut FigApp, id: &str) {
         }
         "edit.copyAsSvg" => {
             let ids = app.session.selection();
-            if let Some(svg) = app.session.doc().ok().and_then(|d| figcraft_svg_export(d, &ids)) {
+            if let Some(svg) = app.session.doc().ok().and_then(|d| neoxe_svg_export(d, &ids)) {
                 app.clipboard_set_text(&svg);
                 app.toast(tr("Copied as SVG"));
             }
@@ -217,7 +217,7 @@ pub fn invoke(app: &mut FigApp, id: &str) {
                 .and_then(|d| d.vector_edit.as_ref())
                 .is_some_and(|ve| ve.parts().iter().any(|p| !p.vertices.is_empty() || !p.segments.is_empty()));
             let rich = doc.filter(|_| !partial).and_then(|d| neoxe_engine::textedit::layers_rich_text(d, &ids));
-            let mirror = doc.filter(|_| !partial).and_then(|d| text_layers_text(d, &ids).or_else(|| figcraft_svg_export(d, &ids)));
+            let mirror = doc.filter(|_| !partial).and_then(|d| text_layers_text(d, &ids).or_else(|| neoxe_svg_export(d, &ids)));
             let ran = app.run(id, json!({}));
             // A partial copy put temporary layers on the engine clipboard; mirror their SVG.
             let refused = partial && ran.is_none();
@@ -273,13 +273,6 @@ pub fn available(id: &str) -> bool {
     !id.is_empty()
         && (neoxe_engine::find_command(id).is_some() || UI_COMMANDS.contains(&id))
         && (PLUGINS_RUN || !is_plugin_command(id))
-        && !platform_hides(id)
-}
-
-/// Commands this platform can't run, left out of its menus: the browser can neither start another
-/// app nor see the file it saves.
-fn platform_hides(id: &str) -> bool {
-    cfg!(target_arch = "wasm32") && id == "image.editInPhotoCraft"
 }
 
 /// Whether this build runs plugins. The browser version has no plugin runtime (#2720): its main
@@ -308,9 +301,6 @@ fn menu_level(app: &mut FigApp, ui: &mut Ui, prefix: &str) -> bool {
                     separator(ui);
                     last_sep = true;
                 }
-                continue;
-            }
-            if platform_hides(m.id) {
                 continue;
             }
             last_sep = false;
@@ -606,9 +596,6 @@ pub fn popups(app: &mut FigApp, ctx: &egui::Context) {
                     entries.insert(at + 1, (label, "component.combineVariants"));
                 }
                 if images && let Some(at) = entries.iter().position(|e| e.1 == "object.mask") {
-                    if crop && available("image.editInPhotoCraft") {
-                        entries.insert(at + 1, (tr("Edit in PhotoCraft"), "image.editInPhotoCraft"));
-                    }
                     entries.insert(at + 1, (tr("Vectorize"), "image.vectorize"));
                     if crop {
                         entries.insert(at + 1, (tr("Crop image"), "image.crop"));

@@ -251,28 +251,21 @@ pub struct CommandsArgs {
     pub filter: Option<String>,
 }
 
-/// Serve MCP on stdio: the open app, headless, or attached to a running app
+/// Serve MCP on stdio: headless, or attached to a running app
 ///
-/// While the ArtCraft Launcher's AI agents switch lets agents use NeoXe, each call goes to the
-/// open NeoXe window (started when it is closed), otherwise to a session without a window, which
-/// uses the automation roots or else the agent folders. Without the switch, the automation roots
-/// confine the headless session's file access and are required. A server started with --attach is
-/// confined by the app it attaches to: start that app with `neoxe --control PORT` and the same
+/// A session without a window, confined to the automation roots, which are required. A server
+/// started with --attach is confined by the app it attaches to: start that app with `neoxe --control PORT` and the same
 /// roots.
 #[derive(Args)]
 pub struct McpArgs {
-    /// Deprecated, goes in a future release: plain `mcp` finds the open window while the ArtCraft
-    /// Launcher lets agents use NeoXe. Attaches to the app started with `neoxe --control
+    /// Deprecated, goes in a future release. Attaches to the app started with `neoxe --control
     /// PORT`; a bare port means 127.0.0.1:PORT. Refuses the automation roots
     #[arg(long, value_name = "PORT", value_parser = attach, conflicts_with_all = ["automation_read_root", "automation_write_root"])]
     pub attach: Option<String>,
-    /// Never use the open app: a session without a window, confined to the automation roots
-    #[arg(long, conflicts_with_all = ["attach", "when_closed"])]
+    /// A session without a window, confined to the automation roots (the default; kept for
+    /// existing configurations)
+    #[arg(long, conflicts_with = "attach")]
     pub headless: bool,
-    /// While agents may use NeoXe but it is closed: start it, serve a headless session, or fail
-    /// (default: the app's When NeoXe is closed setting)
-    #[arg(long, value_name = "launch|headless|error", value_parser = when_closed, conflicts_with = "attach")]
-    pub when_closed: Option<neoxe_engine::WhenAppClosed>,
     /// How long the attached app may take over each request, in seconds (1–600; default 60)
     #[arg(long, value_name = "SECONDS", requires = "attach", value_parser = clap::value_parser!(u64).range(1..=600))]
     pub timeout: Option<u64>,
@@ -290,7 +283,7 @@ pub enum PluginCommand {
 
 /// Send a plugin folder to a neoxe-server's plugin directory as a new version
 ///
-/// The folder holds figcraft-plugin.json, its module and an optional assets/ folder. The server's
+/// The folder holds neoxe-plugin.json, its module and an optional assets/ folder. The server's
 /// key comes from the address or the NEOXE_SERVER_KEY environment variable (which keeps it out
 /// of the shell history); it is never printed.
 #[derive(Args)]
@@ -311,7 +304,7 @@ pub enum ConnectCommand {
     Publish(ConnectPublishArgs),
 }
 
-/// Link a design file's components to their code as a figcraft.connect.json says, and save it
+/// Link a design file's components to their code as a neoxe.connect.json says, and save it
 ///
 /// The mappings are what Developer Mode's Export code connections writes, kept in the code repository:
 /// each links a component (or component set) of that name to its code component for a language.
@@ -322,7 +315,7 @@ pub struct ConnectPublishArgs {
     #[arg(value_name = "FILE")]
     pub file: String,
     /// The mappings
-    #[arg(long, value_name = "FILE", default_value = "figcraft.connect.json")]
+    #[arg(long, value_name = "FILE", default_value = "neoxe.connect.json")]
     pub mappings: String,
     /// Report what would be linked without saving the file
     #[arg(long)]
@@ -359,12 +352,6 @@ enum ValueError {
     WholeNumber,
     #[error("expected a port number or host:port")]
     Attach,
-    #[error("expected launch, headless or error")]
-    WhenClosed,
-}
-
-fn when_closed(s: &str) -> Result<neoxe_engine::WhenAppClosed, ValueError> {
-    neoxe_engine::WhenAppClosed::parse(s).ok_or(ValueError::WhenClosed)
 }
 
 fn scale(s: &str) -> Result<f64, ValueError> {
@@ -486,22 +473,22 @@ mod tests {
 
     #[test]
     fn info_and_the_roots() {
-        let Command::Info(a) = ok(&["info", "a.figcraft", "--json", "--automation-read-root", "in", "--automation-read-root=more"]) else {
+        let Command::Info(a) = ok(&["info", "a.neoxe", "--json", "--automation-read-root", "in", "--automation-read-root=more"]) else {
             panic!("info")
         };
-        assert_eq!(a.file, "a.figcraft");
+        assert_eq!(a.file, "a.neoxe");
         assert!(a.json);
         assert_eq!(a.roots.automation_read_root, ["in", "more"]);
         assert!(a.roots.automation_write_root.is_empty());
-        let Command::Info(a) = ok(&["info", "--json", "--", "--drawing.figcraft"]) else { panic!("info") };
-        assert_eq!(a.file, "--drawing.figcraft");
+        let Command::Info(a) = ok(&["info", "--json", "--", "--drawing.neoxe"]) else { panic!("info") };
+        assert_eq!(a.file, "--drawing.neoxe");
     }
 
     #[test]
     fn export_takes_every_documented_option() {
         let Command::Export(a) = ok(&[
             "export",
-            "app.figcraft",
+            "app.neoxe",
             "-o",
             "poster.pdf",
             "--format=PDF",
@@ -521,30 +508,30 @@ mod tests {
         ]) else {
             panic!("export")
         };
-        assert_eq!((a.file.as_str(), a.out.as_str(), a.format.as_deref()), ("app.figcraft", "poster.pdf", Some("pdf")));
+        assert_eq!((a.file.as_str(), a.out.as_str(), a.format.as_deref()), ("app.neoxe", "poster.pdf", Some("pdf")));
         assert_eq!((a.scale.scale, a.page.as_deref(), a.node.as_deref()), (2.0, Some("Screens"), Some("Poster")));
         let print = a.print();
         assert!((print.bleed - 3.0 * 72.0 / 25.4).abs() < 1e-9, "{}", print.bleed);
         assert!(print.crop_marks && print.bleed_marks && print.cmyk);
         assert_eq!(a.vd_compat, neoxe_doc::VdCompat::Exact);
         // The defaults, and `--out` for `-o`.
-        let Command::Export(a) = ok(&["export", "app.figcraft", "--out=exports/"]) else { panic!("export") };
+        let Command::Export(a) = ok(&["export", "app.neoxe", "--out=exports/"]) else { panic!("export") };
         assert_eq!((a.out.as_str(), a.format.as_deref(), a.scale.scale, a.print().bleed), ("exports/", None, 1.0, 0.0));
         assert_eq!((a.vd_compat, a.layout.as_deref()), (neoxe_doc::VdCompat::default(), None));
-        let Command::Export(a) = ok(&["export", "app.figcraft", "-o", "assets/", "--layout", "iOS"]) else { panic!("export") };
+        let Command::Export(a) = ok(&["export", "app.neoxe", "-o", "assets/", "--layout", "iOS"]) else { panic!("export") };
         assert_eq!(a.layout.as_deref(), Some("ios"));
     }
 
     #[test]
     fn convert_render_run_commands_perf() {
-        let Command::Convert(a) = ok(&["convert", "in.svg", "out.figcraft"]) else { panic!("convert") };
-        assert_eq!((a.input.as_str(), a.output.as_str()), ("in.svg", "out.figcraft"));
-        let Command::Render(a) = ok(&["render", "doc.figcraft", "--out", "doc.png", "--scale=0.5", "--page", "P"]) else { panic!("render") };
+        let Command::Convert(a) = ok(&["convert", "in.svg", "out.neoxe"]) else { panic!("convert") };
+        assert_eq!((a.input.as_str(), a.output.as_str()), ("in.svg", "out.neoxe"));
+        let Command::Render(a) = ok(&["render", "doc.neoxe", "--out", "doc.png", "--scale=0.5", "--page", "P"]) else { panic!("render") };
         assert_eq!((a.out.as_str(), a.scale.scale, a.page.as_deref()), ("doc.png", 0.5, Some("P")));
-        let Command::Run(a) = ok(&["run", "s.jsonl", "--in", "a.figcraft", "--out", "b.figcraft", "--automation-write-root", "."]) else {
+        let Command::Run(a) = ok(&["run", "s.jsonl", "--in", "a.neoxe", "--out", "b.neoxe", "--automation-write-root", "."]) else {
             panic!("run")
         };
-        assert_eq!((a.script.as_str(), a.input.as_deref(), a.out.as_deref()), ("s.jsonl", Some("a.figcraft"), Some("b.figcraft")));
+        assert_eq!((a.script.as_str(), a.input.as_deref(), a.out.as_deref()), ("s.jsonl", Some("a.neoxe"), Some("b.neoxe")));
         assert_eq!(a.roots.automation_write_root, ["."]);
         let Command::Commands(a) = ok(&["commands", "--json", "--filter=--help"]) else { panic!("commands") };
         assert!(a.json);
@@ -577,10 +564,10 @@ mod tests {
             panic!("plugin")
         };
         assert_eq!((a.folder.as_str(), a.server.as_str()), ("dist/counter", "ws://h:47900/"));
-        let Command::Connect { command: ConnectCommand::Publish(a) } = ok(&["connect", "publish", "ui.figcraft"]) else { panic!("connect") };
-        assert_eq!((a.file.as_str(), a.mappings.as_str(), a.dry_run), ("ui.figcraft", "figcraft.connect.json", false));
+        let Command::Connect { command: ConnectCommand::Publish(a) } = ok(&["connect", "publish", "ui.neoxe"]) else { panic!("connect") };
+        assert_eq!((a.file.as_str(), a.mappings.as_str(), a.dry_run), ("ui.neoxe", "neoxe.connect.json", false));
         let Command::Connect { command: ConnectCommand::Publish(a) } =
-            ok(&["connect", "publish", "ui.figcraft", "--mappings", "code/map.json", "--dry-run"])
+            ok(&["connect", "publish", "ui.neoxe", "--mappings", "code/map.json", "--dry-run"])
         else {
             panic!("connect")
         };
@@ -612,7 +599,7 @@ mod tests {
             (&[], DisplayHelpOnMissingArgumentOrSubcommand),
             (&["bogus"], InvalidSubcommand),
             (&["version"], InvalidSubcommand),
-            (&["export", "x.figcraft"], MissingRequiredArgument),
+            (&["export", "x.neoxe"], MissingRequiredArgument),
             (&["info", "--nope", "a"], UnknownArgument),
             (&["info", "a", "b"], UnknownArgument),
             (&["info", "--json=1", "a"], TooManyValues),
@@ -667,7 +654,7 @@ mod tests {
             &["-h"],
             &["help"],
             &["help", "export"],
-            &["export", "x.figcraft", "-o", "out", "--help"],
+            &["export", "x.neoxe", "-o", "out", "--help"],
             &["export", "-o", "--help"],
             &["mcp", "--attach", "notaport", "--help"],
             &["mcp", "--attach", "localhost:notaport", "--help"],

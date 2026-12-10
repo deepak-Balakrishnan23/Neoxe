@@ -158,7 +158,7 @@ fn every_mode_combination_of_bindings_in_separate_collections_is_used() {
 
 /// The warnings of saving `s`'s document to a new file.
 fn save_warnings(s: &mut Session, name: &str) -> Value {
-    let path = std::env::temp_dir().join(format!("figcraft-font-record-{name}-{}.figcraft", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-font-record-{name}-{}.neoxe", std::process::id()));
     let r = s.execute("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
     let _ = std::fs::remove_file(&path);
     r["warnings"].clone()

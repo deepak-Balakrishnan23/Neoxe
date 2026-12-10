@@ -64,7 +64,7 @@ fn open_picker(u: &mut Ui, id: NodeId, index: usize) -> PickerTarget {
 fn drop_png(u: &mut Ui, at: Option<Pos2>, bytes: Vec<u8>) {
     let events: Vec<Event> = at.map_or(vec![Event::PointerGone], |p| vec![Event::PointerMoved(p)]);
     u.frame_raw(RawInput { events: events.clone(), ..Default::default() });
-    let file = Arc::new(Dropped(Path::new("figcraft-picker-drop").join("new.png"), bytes)) as egui::DroppedFileHandle;
+    let file = Arc::new(Dropped(Path::new("neoxe-picker-drop").join("new.png"), bytes)) as egui::DroppedFileHandle;
     u.frame_raw(RawInput { events, dropped_files: vec![file], ..Default::default() });
     for _ in 0..6 {
         u.frame(vec![]);
@@ -209,7 +209,7 @@ fn click_upload(u: &mut Ui) {
 }
 
 fn temp_dir(name: &str) -> PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-upload-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-upload-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

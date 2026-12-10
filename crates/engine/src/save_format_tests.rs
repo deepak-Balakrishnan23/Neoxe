@@ -20,7 +20,7 @@ impl SaveFiles {
         static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
         let n = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let dir = std::env::temp_dir().join(format!("figcraft-save-formats-{}-{stamp}-{n}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-save-formats-{}-{stamp}-{n}", std::process::id()));
         std::fs::create_dir(&dir).unwrap();
         Self { dir, files: Vec::new() }
     }
@@ -96,9 +96,9 @@ fn assert_save_state_unchanged(s: &Session, before: &DocState, recent: &[String]
 #[test]
 fn saving_to_another_file_names_the_document_after_it() {
     let mut files = SaveFiles::new();
-    let path = files.path("Redis.figcraft");
-    let copy = files.path("Redis copy.figcraft");
-    let manual_copy = files.path("Other.figcraft");
+    let path = files.path("Redis.neoxe");
+    let copy = files.path("Redis copy.neoxe");
+    let manual_copy = files.path("Other.neoxe");
     let mut s = Session::new();
     s.execute("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
     assert_eq!(s.ds().unwrap().doc.name, "Redis");
@@ -119,7 +119,7 @@ fn saving_to_another_file_names_the_document_after_it() {
     assert_eq!(neoxe_format::load_bytes(&std::fs::read(&manual_copy).unwrap()).unwrap().0.name, "Other");
 
     // A file without one on disk yet: imported, here with its source's name.
-    let imported = files.path("Imported.figcraft");
+    let imported = files.path("Imported.neoxe");
     let mut i = Session::new();
     i.execute("file.rename", &json!({"name": "ШИМ"})).unwrap();
     i.execute("file.saveAs", &json!({"path": imported.to_string_lossy()})).unwrap();
@@ -129,8 +129,8 @@ fn saving_to_another_file_names_the_document_after_it() {
 #[test]
 fn opening_an_older_file_uses_its_filename_only_for_the_default_title() {
     let mut files = SaveFiles::new();
-    let old_path = files.path("Redis.figcraft");
-    let named_path = files.path("Other.figcraft");
+    let old_path = files.path("Redis.neoxe");
+    let named_path = files.path("Other.neoxe");
     let mut original = Session::new();
     std::fs::write(&old_path, crate::cmd::file::file_bytes(original.ds().unwrap()).unwrap()).unwrap();
     original.execute("file.rename", &json!({"name": "Chosen title"})).unwrap();
@@ -155,7 +155,7 @@ fn read_fig(path: &std::path::Path, result: &Value) -> neoxe_doc::Document {
 #[test]
 fn fig_save_as_keeps_native_path_dirty_state_and_history() {
     let mut files = SaveFiles::new();
-    let native = files.path("design.figcraft");
+    let native = files.path("design.neoxe");
     let copy = files.path("copy.fig");
     let mut s = Session::new();
     rect(&mut s, "Saved rectangle");
@@ -234,7 +234,7 @@ fn fig_save_commands_accept_uppercase_extension() {
 #[test]
 fn fig_copy_from_branch_exports_active_document_without_saving_main() {
     let mut files = SaveFiles::new();
-    let native = files.path("main.figcraft");
+    let native = files.path("main.neoxe");
     let copy = files.path("branch.fig");
     let mut s = Session::new();
     rect(&mut s, "Main rectangle");
@@ -283,7 +283,7 @@ fn fig_copy_write_failure_keeps_save_state() {
         for path in [&blocked, &missing] {
             assert!(s.execute(command, &json!({"path": path.to_string_lossy()})).is_err());
             assert_save_state_unchanged(&s, &before, &[]);
-            assert!(!PathBuf::from(format!("{}.tmp-figcraft", path.display())).exists());
+            assert!(!PathBuf::from(format!("{}.tmp-neoxe", path.display())).exists());
         }
     }
 }
@@ -292,7 +292,7 @@ fn fig_copy_write_failure_keeps_save_state() {
 fn save_as_without_extension_stays_native() {
     let mut files = SaveFiles::new();
     let requested = files.dir.join("native");
-    let native = files.path("native.figcraft");
+    let native = files.path("native.neoxe");
     let mut s = Session::new();
     rect(&mut s, "Native rectangle");
     let result = s.execute("file.saveAs", &json!({"path": requested.to_string_lossy()})).unwrap();
@@ -308,7 +308,7 @@ fn save_as_without_extension_stays_native() {
 fn fig_copy_of_version_preview_keeps_visible_version_and_save_state() {
     let mut files = SaveFiles::new();
     for (index, command) in ["file.save", "file.saveAs"].into_iter().enumerate() {
-        let native = files.path(&format!("current-{index}.figcraft"));
+        let native = files.path(&format!("current-{index}.neoxe"));
         let copy = files.path(&format!("version-{index}.FIG"));
         let mut s = Session::new();
         rect(&mut s, "A");
@@ -341,7 +341,7 @@ fn pending_save_choice_keeps_version_preview() {
         rect(&mut s, "A");
         s.execute("file.saveVersion", &json!({"name": "A only"})).unwrap();
         if native_path {
-            let native = files.path(&format!("saved-{index}.figcraft"));
+            let native = files.path(&format!("saved-{index}.neoxe"));
             s.execute("file.save", &json!({"path": native.to_string_lossy()})).unwrap();
         }
         rect(&mut s, "B");
@@ -358,7 +358,7 @@ fn pending_save_choice_keeps_version_preview() {
 fn native_save_from_version_preview_writes_current_document() {
     let mut files = SaveFiles::new();
     for (index, (command, explicit)) in [("file.save", false), ("file.save", true), ("file.saveAs", true)].into_iter().enumerate() {
-        let native = files.path(&format!("native-version-{index}.figcraft"));
+        let native = files.path(&format!("native-version-{index}.neoxe"));
         let mut s = Session::new();
         rect(&mut s, "A");
         s.execute("file.saveVersion", &json!({"name": "A only"})).unwrap();
@@ -384,7 +384,7 @@ fn implicit_save_protects_legacy_fig_destination() {
     let mut files = SaveFiles::new();
     for (index, command) in ["file.save", "file.saveAs"].into_iter().enumerate() {
         let legacy = files.path(&format!("legacy-{index}.FIG"));
-        let native = files.path(&format!("corrected-{index}.figcraft"));
+        let native = files.path(&format!("corrected-{index}.neoxe"));
         let mut s = Session::new();
         rect(&mut s, "A");
         s.execute("file.saveVersion", &json!({"name": "A only"})).unwrap();

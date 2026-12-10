@@ -60,7 +60,7 @@ fn invalid_flags_and_non_frames_keep_the_default_thumbnail() {
     let (mut s, cover, wide) = scene();
     let default = thumbnail(s.doc().unwrap()).unwrap();
     for value in ["false", "TRUE", ""] {
-        s.doc_mut().unwrap().get_mut(cover).unwrap().plugin_data.insert("figcraft.thumbnail".into(), value.into());
+        s.doc_mut().unwrap().get_mut(cover).unwrap().plugin_data.insert("neoxe.thumbnail".into(), value.into());
         assert_eq!(thumbnail(s.doc().unwrap()).unwrap(), default, "flag {value:?}");
     }
     choose(&mut s, wide);

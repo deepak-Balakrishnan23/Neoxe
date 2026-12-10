@@ -4,9 +4,9 @@
 use super::*;
 
 fn file(name: &str) -> String {
-    let d = std::env::temp_dir().join(format!("figcraft-engine-background-save-{name}-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("neoxe-engine-background-save-{name}-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
-    d.join("design.figcraft").to_string_lossy().into_owned()
+    d.join("design.neoxe").to_string_lossy().into_owned()
 }
 
 /// `file.save` with `p`, written as the window writes it: prepared, then written while the

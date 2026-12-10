@@ -5,7 +5,7 @@ commands, serve MCP, publish plugins and code connect mappings, and measure perf
 `cargo build --release -p neoxe-cli` (binary `target/release/neoxe-cli`).
 
 Follows the shared CLI conventions,
-the command-line conventions the Craft apps share. `neoxe-cli --help` is the source of truth for
+shared command-line conventions. `neoxe-cli --help` is the source of truth for
 the flags; this page explains what they do.
 
 `neoxe-cli --help` (or `-h`, `help`, `help <subcommand>`) prints help on stdout and exits with
@@ -336,14 +336,11 @@ machines.
 
 ### `mcp [--attach PORT] [--automation-read-root DIR]… [--automation-write-root DIR]… [--automation-allow-server URL]…`
 
-Serve MCP on stdio. While the ArtCraft Launcher's AI agents switch names NeoXe, each call goes to
-the open NeoXe window (started when closed) and otherwise to a session without a window, which
-uses the automation roots or else the agent folders (only the first write root is used there).
-Without the switch, or with `--headless`, it runs headless. `--attach` drives a running app started
+Serve MCP on stdio: a session without a window, confined to the automation roots. `--attach` drives a running app started
 with `neoxe --control PORT`, reading that port's token file. See [mcp.md](mcp.md). The automation roots (each repeatable; existing
 folders) confine the files the agent's calls read (inside a read or write root) and write (inside a
 write root); everything else is refused ([mcp.md › Confining file access](mcp.md#confining-file-access)).
-Without the launcher's switch, or with `--headless`, headless MCP requires both
+Headless MCP requires both
 `--automation-read-root` and `--automation-write-root`; `--attach` uses the attached app's roots
 instead.
 They apply to the headless session only, and that is why `--attach` refuses them: an attached server
@@ -363,7 +360,7 @@ starts without them once (`session.restore` still brings them back in that run).
 
 ### `plugin publish <folder> --server ws://host:port/[?key=KEY] [--key KEY]`
 
-Publishes a plugin folder (`figcraft-plugin.json`, the module its `main` names, an optional `assets/`
+Publishes a plugin folder (`neoxe-plugin.json`, the module its `main` names, an optional `assets/`
 folder) to a `neoxe-server`'s plugin directory as a new version, and prints its name, version,
 size and SHA-256. The server's key comes from the address, from `--key` or, better, from the
 `NEOXE_SERVER_KEY` environment variable (it then stays out of the shell history and process
@@ -373,7 +370,7 @@ lists); it is never printed. The bundle is checked before it is sent and again b
 ### `connect publish <file.neoxe> [--mappings FILE] [--dry-run]`
 
 Publishes a code repository's component mappings to a design file: each link in the mappings file
-(default `figcraft.connect.json` in the current folder, the file Developer Mode's **Export code
+(default `neoxe.connect.json` in the current folder, the file Developer Mode's **Export code
 connections** and `codeConnect.export` write) connects every component or component set of that
 name to its code component for a language, replacing its link for that language, and the file is
 saved in place, written whole or not at all, with its version history. Links that don't fit (no
@@ -382,7 +379,7 @@ is linked, nothing is saved and the exit code is 1. `--dry-run` reports what wou
 without saving. Run it from the repository, for example in CI after the mappings change:
 
 ```sh
-neoxe-cli connect publish ../design/ui.neoxe --mappings figcraft.connect.json
+neoxe-cli connect publish ../design/ui.neoxe --mappings neoxe.connect.json
 ```
 
 It takes the automation roots like the other file subcommands. See

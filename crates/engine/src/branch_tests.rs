@@ -168,9 +168,9 @@ fn a_branch_review_lists_a_timeline_change_by_its_page() {
 
 #[test]
 fn branch_tabs_save_with_the_main_file_and_come_back() {
-    let dir = std::env::temp_dir().join(format!("figcraft-branches-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-branches-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("file.figcraft").to_string_lossy().to_string();
+    let path = dir.join("file.neoxe").to_string_lossy().to_string();
     let (mut s, id, r) = branched();
     ok(&mut s, "node.set", json!({"id": r[0], "props": {"name": "Branch edit"}}));
     // Saving on the branch tab saves the main file, branch included.

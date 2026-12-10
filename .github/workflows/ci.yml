@@ -1,6 +1,6 @@
 name: CI
 
-# Quality gates (`cargo xtask ci`), through the suite's shared gate workflow in
+# Quality gates (`cargo xtask ci`), through the shared gate workflow in
 # craft-common-actions. Runs only when started (`gh workflow run ci.yml --ref <branch>`): pushes and
 # pull requests no longer queue runs on their own, so the shared runners are not swamped.
 on:

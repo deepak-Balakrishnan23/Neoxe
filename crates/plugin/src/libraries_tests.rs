@@ -16,28 +16,28 @@ fn refusal(m: Value) -> String {
 }
 
 #[test]
-fn only_plain_figcraft_names_from_api_8_with_write_access() {
-    let m = Manifest::from_value(&manifest(8, "write", json!(["Icons.figcraft", "ui-kit.FIGCRAFT"]))).unwrap();
-    assert_eq!(m.permissions.libraries, ["Icons.figcraft", "ui-kit.FIGCRAFT"]);
-    assert!(refusal(manifest(7, "write", json!(["Icons.figcraft"]))).contains("API 8"));
-    assert!(refusal(manifest(8, "read", json!(["Icons.figcraft"]))).contains("write"));
-    for name in ["../Icons.figcraft", "assets/Icons.figcraft", r"C:\Icons.figcraft", "/tmp/Icons.figcraft", "Icons.fig", "notes.txt", ""] {
+fn only_plain_neoxe_names_from_api_8_with_write_access() {
+    let m = Manifest::from_value(&manifest(8, "write", json!(["Icons.neoxe", "ui-kit.NEOXE"]))).unwrap();
+    assert_eq!(m.permissions.libraries, ["Icons.neoxe", "ui-kit.NEOXE"]);
+    assert!(refusal(manifest(7, "write", json!(["Icons.neoxe"]))).contains("API 8"));
+    assert!(refusal(manifest(8, "read", json!(["Icons.neoxe"]))).contains("write"));
+    for name in ["../Icons.neoxe", "assets/Icons.neoxe", r"C:\Icons.neoxe", "/tmp/Icons.neoxe", "Icons.fig", "notes.txt", ""] {
         assert!(refusal(manifest(8, "write", json!([name]))).contains("permissions.libraries"), "{name}");
     }
-    assert!(refusal(manifest(8, "write", json!(["a.figcraft", "a.figcraft"]))).contains("twice"));
-    let many: Vec<String> = (0..=crate::bundle::MAX_ASSETS).map(|i| format!("l{i}.figcraft")).collect();
+    assert!(refusal(manifest(8, "write", json!(["a.neoxe", "a.neoxe"]))).contains("twice"));
+    let many: Vec<String> = (0..=crate::bundle::MAX_ASSETS).map(|i| format!("l{i}.neoxe")).collect();
     assert!(refusal(manifest(8, "write", json!(many))).contains("more than"));
 }
 
 #[test]
 fn a_bundle_ships_every_library_it_names() {
     let wasm =
-        wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "figcraft_run") (param i32) (result i32) i32.const 0))"#).unwrap();
+        wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "neoxe_run") (param i32) (result i32) i32.const 0))"#).unwrap();
     let bundle = |assets: &[&str]| Bundle {
-        manifest: manifest(8, "write", json!(["Icons.figcraft"])).to_string(),
+        manifest: manifest(8, "write", json!(["Icons.neoxe"])).to_string(),
         wasm: wasm.clone(),
         assets: assets.iter().map(|n| Asset { name: (*n).into(), data: vec![1] }).collect(),
     };
-    assert!(bundle(&["Icons.figcraft", "icon.png"]).check().is_ok());
-    assert!(bundle(&["icon.png"]).check().unwrap_err().contains("Icons.figcraft"));
+    assert!(bundle(&["Icons.neoxe", "icon.png"]).check().is_ok());
+    assert!(bundle(&["icon.png"]).check().unwrap_err().contains("Icons.neoxe"));
 }

@@ -5,8 +5,7 @@ installers for macOS, Windows, Linux and the web, plus a FreeBSD tarball and the
 server for Linux, then creates or updates a **draft** GitHub Release named `NeoXe v<version>`.
 Nobody sees a draft until a maintainer publishes it.
 
-This is NeoXe's copy of the shared [release playbook](release-playbook.md) (PhotoCraft is the
-reference implementation). User-facing names say **NeoXe**. Files, binaries and ids stay
+This is NeoXe's copy of the shared [release playbook](release-playbook.md). User-facing names say **NeoXe**. Files, binaries and ids stay
 lowercase (`neoxe-<version>-<platform>-<arch>.<ext>`, `com.neoxe.app`).
 
 ## NeoXe's names
@@ -16,7 +15,7 @@ lowercase (`neoxe-<version>-<platform>-<arch>.<ext>`, `com.neoxe.app`).
 | Display name | NeoXe |
 | Packages / binaries | `neoxe` (app), `neoxe-cli` (headless CLI), `neoxe-web` (browser) |
 | Bundle / app id | `com.neoxe.app` (CLI signing identifier `com.neoxe.app-cli`) |
-| Native document | `.neoxe` (and `.figcraft`, the name before the rename), MIME `application/x-neoxe`, UTI `com.neoxe.app.document` |
+| Native document | `.neoxe`, MIME `application/x-neoxe`, UTI `com.neoxe.app.document` |
 | Also opens | `.svg`, `.png`, `.jpg`/`.jpeg`, `.sketch`, `.fig`, `.jam` ("Open with", never the default app; `.fig` and `.jam` are claimed by extension, as "Design File" / `application/x-fig-design` and `application/x-jam-board`) |
 | WiX UpgradeCode | `7F8B9827-D065-41B7-A514-2A454B21F484` (fixed forever; never reuse it in another app) |
 | Linux categories | `Graphics;2DGraphics;VectorGraphics;X-Design;` (`Design` isn't a registered freedesktop category, so `desktop-file-validate` rejects it) |
@@ -70,7 +69,7 @@ The release workflow leaves it unset. The public server's terms are in
 
 New text starts in Inter (`neoxe_doc::DEFAULT_FONT`). A distribution whose users mostly write a
 script Inter lacks (Thai, say) can name another family with `NEOXE_DEFAULT_FONT` when building;
-unset or empty means Inter. Pick a family the build embeds from craft-fonts (the web build has no
+unset or empty means Inter. Pick a family the build embeds from bundled fonts (the web build has no
 other fonts) or one its users have installed:
 
 ```sh
@@ -109,10 +108,10 @@ examples from `packaging/server/` (systemd unit, Caddyfile, nginx; the Dockerfil
 the sources). Linux only for now; elsewhere operators build it with
 `cargo build --release -p neoxe-server`.
 
-**Fonts.** Every build job, the web one included (`web-craft-fonts`), checks out
-[craft-fonts](https://github.com/storytold/craft-fonts) at `craft-fonts-ref` (in `release.yml`) and
-builds with `CRAFT_FONTS_DIR` and `CRAFT_FONTS_REQUIRED=1`, so releases embed its fonts and fail
-rather than ship without them. The browser has no system fonts, so a web build without craft-fonts
+**Fonts.** Every build job, the web one included (`web-bundled fonts`), checks out
+the fonts folder at `bundled fonts-ref` (in `release.yml`) and
+builds with `NEOXE_FONTS_DIR` and `NEOXE_FONTS_REQUIRED=1`, so releases embed its fonts and fail
+rather than ship without them. The browser has no system fonts, so a web build without bundled fonts
 can't draw text.
 `crates/text/build.rs` reads both `fonts/manifest.txt` and `fonts/latin-manifest.txt`, so the pin
 must combine the Latin presentation catalog and the current core UI faces. Required web builds

@@ -559,7 +559,7 @@ fn shape_node(kind: &'static str) -> Kv<'static> {
 
 /// On a whiteboard a diamond is a native shape: NeoXe draws its outline and its text sits inside.
 #[test]
-fn a_jam_diamond_is_a_native_shape_drawn_by_figcraft() {
+fn a_jam_diamond_is_a_native_shape_drawn_by_neoxe() {
     let (doc, warnings) = jam(shape_node("DIAMOND"));
     let frame = named(&doc, "Board object");
     assert_eq!(frame.board, Some(neoxe_doc::BoardItem::Shape { shape: neoxe_doc::BoardShape::Diamond }));

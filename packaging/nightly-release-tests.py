@@ -329,12 +329,12 @@ class NightlyEnabledCallers(unittest.TestCase):
     """Producer and signer run only in their exact context, for the reviewed manual actors."""
 
     GUARDS = {
-        "nightly.yml": "github.repository == 'storytold/figcraft' && github.ref == 'refs/heads/main' && "
+        "nightly.yml": "github.repository == 'deepak-Balakrishnan23/Neoxe' && github.ref == 'refs/heads/main' && "
                        "github.ref_type == 'branch' && (github.event_name == 'schedule' || "
                        "github.event_name == 'workflow_dispatch')",
-        "nightly-sign.yml": "github.repository == 'storytold/figcraft' && github.event_name == 'workflow_dispatch' && "
+        "nightly-sign.yml": "github.repository == 'deepak-Balakrishnan23/Neoxe' && github.event_name == 'workflow_dispatch' && "
                             "github.ref == 'refs/heads/nightly-signer' && github.ref_type == 'branch'",
-        "nightly-dispatch.yml": "github.repository == 'storytold/figcraft' && github.event_name == 'workflow_run'",
+        "nightly-dispatch.yml": "github.repository == 'deepak-Balakrishnan23/Neoxe' && github.event_name == 'workflow_run'",
     }
 
     def test_enabled_jobs_keep_exact_context_guards(self):
@@ -391,7 +391,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
     def test_exact_v3_fields_and_repository_identity(self):
         self.assertEqual(set(self.policy), self.EXPECTED_KEYS)
         self.assertEqual(self.policy["schema"], "craft-nightly-release-policy/v3")
-        self.assertEqual(self.policy["repository"], "storytold/figcraft")
+        self.assertEqual(self.policy["repository"], "deepak-Balakrishnan23/Neoxe")
         self.assertEqual(self.policy["release_branch"], SIGNER_BRANCH, "the signer runs on its dedicated branch")
         self.assertIs(type(self.policy["repository_id"]), int)
         self.assertGreater(self.policy["repository_id"], 0)
@@ -429,7 +429,7 @@ class NightlyInstalledPolicy(unittest.TestCase):
         candidate = self.policy["candidate_policy"]
         self.assertEqual(set(candidate), {"schema", "epoch", "repository", "branch", "required_workflows"})
         self.assertEqual(candidate["schema"], "craft-nightly-candidate-policy/v3")
-        self.assertEqual((candidate["repository"], candidate["branch"]), ("storytold/figcraft", "main"))
+        self.assertEqual((candidate["repository"], candidate["branch"]), ("deepak-Balakrishnan23/Neoxe", "main"))
         self.assertTrue(isinstance(candidate["epoch"], str) and 0 < len(candidate["epoch"]) <= 128)
         rows = candidate["required_workflows"]
         self.assertTrue(rows)
@@ -724,7 +724,7 @@ class NightlySignerBranchTrustClosure(unittest.TestCase):
         self.assertEqual(len(scripts), 1)
         compile(scripts[0], str(DISPATCHER), "exec")
         self.assertIn("'ref': 'refs/heads/" + SIGNER_BRANCH + "'", scripts[0])
-        self.assertIn("https://api.github.com/repos/storytold/figcraft/actions/workflows/nightly-sign.yml/dispatches",
+        self.assertIn("https://api.github.com/repos/deepak-Balakrishnan23/Neoxe/actions/workflows/nightly-sign.yml/dispatches",
                       scripts[0])
         self.assertIn("producer.get('event') == 'schedule'", scripts[0])
         self.assertIn("attempt == 1", scripts[0])

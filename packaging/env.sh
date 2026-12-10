@@ -90,12 +90,12 @@ copy_docs() {
   return $?
 }
 
-# Builds made with craft-fonts (CRAFT_FONTS_DIR, all official releases) embed its fonts, which
-# are OFL-1.1: ship each font's licence as OFL-<family-dir>.txt. No-op without CRAFT_FONTS_DIR.
+# Builds made with bundled fonts (NEOXE_FONTS_DIR, all official releases) embed its fonts, which
+# are OFL-1.1: ship each font's licence as OFL-<family-dir>.txt. No-op without NEOXE_FONTS_DIR.
 copy_font_licences() {
   local dest="$1" lic fam
-  [[ -n "${CRAFT_FONTS_DIR:-}" ]] || return 0
-  for lic in "$CRAFT_FONTS_DIR"/fonts/*/OFL.txt; do
+  [[ -n "${NEOXE_FONTS_DIR:-}" ]] || return 0
+  for lic in "$NEOXE_FONTS_DIR"/fonts/*/OFL.txt; do
     [[ -f "$lic" ]] || continue
     fam="$(basename "$(dirname "$lic")")"
     cp "$lic" "$dest/OFL-$fam.txt"

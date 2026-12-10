@@ -1,4 +1,4 @@
-//! Compact `.figcraft` document encoding for mirrored instance layers and repeated vectors.
+//! Compact `.neoxe` document encoding for mirrored instance layers and repeated vectors.
 //!
 //! Unchanged and partially overridden mirrored layers (`Node::source`) are written as delta
 //! records (`"mirror": true` plus only the fields that differ from `source`), and repeated

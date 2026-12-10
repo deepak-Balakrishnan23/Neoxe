@@ -7,9 +7,8 @@
 //! with a pen attached as the app starts, the window opens there. `NEOXE_NATIVE_WAYLAND=1` keeps
 //! native Wayland.
 //!
-//! Adapted from TextureCraft's `apps/texturecraft/src/xwayland_pen.rs` (storytold/texturecraft, itself
-//! from PhotoCraft's `tablet.rs` and `linux_libs.rs`; MIT OR Apache-2.0), with the X socket read
-//! through the standard library. See the repository's NOTICE.
+//! Adapted from MIT OR Apache-2.0 code credited in the repository's NOTICE, with the X socket read
+//! through the standard library.
 
 use std::io::{Read as _, Write as _};
 use std::os::unix::net::UnixStream;
@@ -320,7 +319,7 @@ mod tests {
 
     #[test]
     fn each_x11_library_is_found_in_the_linker_cache_or_a_library_directory() -> std::io::Result<()> {
-        let dir = std::env::temp_dir().join(format!("figcraft-xwayland-libs-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-xwayland-libs-{}", std::process::id()));
         std::fs::create_dir_all(&dir)?;
         let (first, rest) = X11_LIBRARIES.split_first().unwrap_or((&"", &[]));
         for soname in rest {

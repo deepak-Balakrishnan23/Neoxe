@@ -30,8 +30,8 @@ jobs:
           persist-credentials: false
       - name: FreeBSD package layout (dry run)
         run: |
-          CARGO_TARGET_DIR="$RUNNER_TEMP/figcraft-target" bash packaging/freebsd/package.sh --dry-run
-          listing="$(tar -tzf "$RUNNER_TEMP"/figcraft-target/freebsd-package/figcraft-*-freebsd-x86_64.tar.gz)"
+          CARGO_TARGET_DIR="$RUNNER_TEMP/neoxe-target" bash packaging/freebsd/package.sh --dry-run
+          listing="$(tar -tzf "$RUNNER_TEMP"/neoxe-target/freebsd-package/neoxe-*-freebsd-x86_64.tar.gz)"
           for f in man/man1/neoxe-cli.1 share/bash-completion/completions/neoxe-cli \
             share/zsh/site-functions/_neoxe-cli share/fish/vendor_completions.d/neoxe-cli.fish; do
             grep -q "/$f$" <<<"$listing" || { echo "::error::$f is missing from the FreeBSD package"; exit 1; }

@@ -76,7 +76,7 @@
   <provides>
     <binary>neoxe</binary>
     <mediatype>application/x-neoxe</mediatype>
-    <mediatype>application/x-figcraft</mediatype>
+    <mediatype>application/x-neoxe</mediatype>
     <mediatype>application/x-sketch</mediatype>
     <mediatype>application/x-fig-design</mediatype>
     <mediatype>application/x-jam-board</mediatype>

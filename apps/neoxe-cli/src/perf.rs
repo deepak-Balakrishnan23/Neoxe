@@ -102,10 +102,10 @@ fn measure(table: &mut Table, col: usize, layers: usize) -> CliResult<()> {
 
     let t = Instant::now();
     let bytes = neoxe_format::save_bytes(&doc, None).map_err(failed)?;
-    table.put(col, "save .figcraft", ms(t));
+    table.put(col, "save .neoxe", ms(t));
     let t = Instant::now();
     let (back, _) = neoxe_format::load_bytes(&bytes).map_err(failed)?;
-    table.put(col, "load .figcraft", ms(t));
+    table.put(col, "load .neoxe", ms(t));
     drop(back);
 
     // Rendering a 1440×900 viewport as the canvas does: 100% on the first screen, and zoomed out to
@@ -505,10 +505,10 @@ fn measure_components(table: &mut Table, col: usize, instances: usize) -> CliRes
     // One directory per run, so concurrent runs in a process don't delete each other's files.
     static RUNS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let run = RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let dir = std::env::temp_dir().join(format!("figcraft-perf-{}-{run}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-perf-{}-{run}", std::process::id()));
     // `create_dir`, not `create_dir_all`: a directory or link already at this predictable name is refused.
     std::fs::create_dir(&dir).map_err(failed)?;
-    let path = dir.join("design-system.figcraft").to_string_lossy().into_owned();
+    let path = dir.join("design-system.neoxe").to_string_lossy().into_owned();
     let (lib_doc, lib_ds) = design_system_document(&spec).map_err(failed)?;
     let mut lib_s = Session::with_document(lib_doc);
     table.put(col, "publish the library", timed(&mut lib_s, "library.publish", json!({}), false));

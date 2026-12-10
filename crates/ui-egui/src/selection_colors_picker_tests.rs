@@ -14,7 +14,7 @@ use crate::live_tests::{flat, text_center, texts};
 /// A library file publishing the colour style "Ocean" and the colour variable "Sea" (collection
 /// "Palette"), with the private style "_Draft" left unpublished, saved in `dir`; its path.
 fn library_file(dir: &std::path::Path) -> String {
-    let path = dir.join("kit.figcraft").to_string_lossy().into_owned();
+    let path = dir.join("kit.neoxe").to_string_lossy().into_owned();
     let mut s = Session::new();
     s.execute("style.create", &json!({"type": "paint", "name": "Ocean", "value": "#00ffff"})).unwrap();
     s.execute("style.create", &json!({"type": "paint", "name": "_Draft", "value": "#ffff00"})).unwrap();
@@ -78,7 +78,7 @@ fn open_picker(u: &mut Ui, name: &str) {
 
 #[test]
 fn the_rows_styles_button_opens_the_style_picker_with_search_and_library_names() {
-    let dir = std::env::temp_dir().join(format!("figcraft-selection-colors-picker-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-selection-colors-picker-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = library_file(&dir);
     let (mut u, a, b) = two_colors();

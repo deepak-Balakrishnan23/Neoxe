@@ -8,9 +8,9 @@ use crate::cmd::file::FileSnapshot;
 
 /// A synthetic native path isolated by process and regression scenario.
 fn temp_file(name: &str) -> String {
-    let dir = std::env::temp_dir().join(format!("figcraft-disk-changes-{}-{name}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-disk-changes-{}-{name}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    dir.join("TESTE.figcraft").to_string_lossy().into_owned()
+    dir.join("TESTE.neoxe").to_string_lossy().into_owned()
 }
 
 /// What the file on disk names its first page.
@@ -126,7 +126,7 @@ fn explicit_save_paths_cannot_replace_another_windows_changes() {
     {
         let path = temp_file(name);
         let mut app = app_and_cli(&path);
-        let target = if alias { path.replace("TESTE.figcraft", "./TESTE.figcraft") } else { path.clone() };
+        let target = if alias { path.replace("TESTE.neoxe", "./TESTE.neoxe") } else { path.clone() };
         assert!(app.execute(command, &json!({"path": target})).unwrap_err().to_string().contains("changed on disk"));
         assert_eq!(page_on_disk(&path), "CLI VENCEU");
         assert!(app.ds().unwrap().is_dirty());
@@ -215,7 +215,7 @@ fn opening_a_path_alias_reuses_the_tab_and_save_as_cannot_overwrite_an_open_tab(
     let path = temp_file("path-alias");
     let (mut first, _) = two_windows(&path);
     let uid = first.ds().unwrap().uid;
-    let alias = path.replace("TESTE.figcraft", "./TESTE.figcraft");
+    let alias = path.replace("TESTE.neoxe", "./TESTE.neoxe");
     first.execute("file.open", &json!({"path": alias})).unwrap();
     assert_eq!(first.docs.len(), 1);
     assert_eq!(first.ds().unwrap().uid, uid);

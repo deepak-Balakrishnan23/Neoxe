@@ -787,7 +787,7 @@ fn upload_image(app: &mut FigApp, target: &PickerTarget) {
             return;
         }
         let Some(bytes) = picked_bytes(&file) else { return };
-        let Some(hash) = app.session.doc_mut().ok().and_then(|d| figcraft_format_add(d, bytes)) else { return };
+        let Some(hash) = app.session.doc_mut().ok().and_then(|d| neoxe_format_add(d, bytes)) else { return };
         if let Some(mut paint) = current_paint(app, &target) {
             paint.kind = Paint::image(hash, ImageScaleMode::Fill).kind;
             write(app, &target, &paint, false);
@@ -1701,7 +1701,7 @@ fn image_presets(app: &mut FigApp, ui: &mut Ui, target: &PickerTarget, paint: &m
     }
 }
 
-fn figcraft_format_add(doc: &mut neoxe_doc::Document, bytes: Vec<u8>) -> Option<String> {
+fn neoxe_format_add(doc: &mut neoxe_doc::Document, bytes: Vec<u8>) -> Option<String> {
     // Images are keyed by content hash; the engine's image.place uses the same scheme.
     let (w, h) = image::ImageReader::new(std::io::Cursor::new(&bytes)).with_guessed_format().ok()?.into_dimensions().ok()?;
     let hash = {

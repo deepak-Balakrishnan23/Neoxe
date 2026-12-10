@@ -90,7 +90,7 @@ impl Default for Config {
     fn default() -> Self {
         Self {
             listen: format!("127.0.0.1:{DEFAULT_PORT}"),
-            data: PathBuf::from("figcraft-data"),
+            data: PathBuf::from("neoxe-data"),
             public_url: None,
             max_files: 1000,
             max_file_mb: None,

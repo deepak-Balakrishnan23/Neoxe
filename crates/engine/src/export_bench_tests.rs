@@ -1,4 +1,4 @@
-//! Export timings over the example files: every top-level frame of each `examples/*.figcraft`
+//! Export timings over the example files: every top-level frame of each `examples/*.neoxe`
 //! exported as PNG, JPG and WebP at 2x through [`export_file`], as Export and `neoxe-cli export`
 //! do. Run in release:
 //! `cargo test --release -p neoxe-engine --lib export_timings -- --ignored --nocapture`.
@@ -17,7 +17,7 @@ use crate::cmd::file::{export_file, load_path};
 fn examples() -> Vec<(String, Document, Vec<NodeId>)> {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../examples");
     let mut paths: Vec<_> =
-        std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "figcraft")).collect();
+        std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().path()).filter(|p| p.extension().is_some_and(|e| e == "neoxe")).collect();
     paths.sort();
     paths
         .into_iter()

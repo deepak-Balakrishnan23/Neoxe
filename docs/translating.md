@@ -87,7 +87,7 @@ imperatives for buttons and menu items (சேமி, நீக்கு), the p
 CJK and Thai text need their own fonts, which egui and Inter lack: the desktop app adds an installed
 one when something on screen needs it, so layer and page names in those scripts show whatever the
 UI language (see `crates/ui-egui/src/cjk.rs`). The web build has no system fonts,
-so Japanese, Korean and Chinese appear there only in a build with craft-fonts and
+so Japanese, Korean and Chinese appear there only in a build with bundled fonts and
 `NEOXE_EMBED_CJK=1` (Noto Sans CJK SC, +16 MB); otherwise they are left out of the picker, and
 Traditional Chinese is left out unless that build has a Noto Sans CJK TC face. A
 Chinese UI puts its Chinese face first so Han takes Simplified Chinese shapes, and a Traditional
@@ -95,16 +95,16 @@ Chinese UI puts an installed Noto Sans CJK TC first, then the system's Taiwan fa
 JhengHei, PingFang TC, Heiti TC), so Han takes Traditional shapes. No font is added to this
 repository.
 
-Web builds with craft-fonts embed Noto Sans Arabic Regular by default for Persian and Arabic
+Web builds with bundled fonts embed Noto Sans Arabic Regular by default for Persian and Arabic
 documents, and the picker offers Arabic without extra build flags (#1902). Required web builds
 reject a catalog without that face (`crates/text/build.rs`). Web faces are compressed losslessly
 at build time and restored once at runtime to preserve the WASM size budget. Additional script
 faces (Noto Sans Hebrew, Thai, Devanagari) join a web build with
 `NEOXE_EMBED_SCRIPTS=Hebr,Thai,Deva` (one tag per script wanted, as the manifest lists them).
-Georgian is drawn in craft-fonts' Noto Sans Georgian, one of the built-in faces in
+Georgian is drawn in the bundled fonts' Noto Sans Georgian, one of the built-in faces in
 `theme::install_fonts`, or else in an installed font on the desktop. Required web builds also
 require Noto Sans Georgian Regular. A new CJK or other non-Latin language needs its script in
-`cjk::language`, or a built-in craft-fonts face.
+`cjk::language`, or a built-in bundled fonts face.
 
 ## Arabic draft
 
@@ -119,7 +119,7 @@ This is deliberate: the current plural `Forms` have no zero/two fields. It is no
 of Arabic's six CLDR categories; wording remains valid for 0, 1, 2 and larger integer counts.
 
 Arabic text uses the existing bidi/shaping and Arabic system-font fallback on desktop. Web builds
-with craft-fonts include Noto Sans Arabic by default and offer Arabic. This fallback makes Persian
+with bundled fonts include Noto Sans Arabic by default and offer Arabic. This fallback makes Persian
 and Arabic text readable; matching Iran Sans exactly still requires that installed font. In a
 browser that supports local font access, choose “Use fonts installed on this computer…” in the
 Design panel's font menu and grant the browser's permission. No font is added to this repository.
@@ -134,7 +134,7 @@ and representative in-app checks remain required.
 fixed style guide and glossary, then reviewed by a native speaker (#2159).
 
 The desktop UI draws Tamil in an installed face (Tamil Sangam MN, Nirmala UI or Noto Sans Tamil,
-#2018); no font is added to this repository. The web picker leaves Tamil out until craft-fonts has
+#2018); no font is added to this repository. The web picker leaves Tamil out until bundled fonts has
 Noto Sans Tamil. Tamil runs longer than English: the left rail's Variables label and the frame type
 dropdown cut it off.
 

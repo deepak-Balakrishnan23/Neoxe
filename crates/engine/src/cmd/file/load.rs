@@ -14,7 +14,7 @@ pub(crate) fn recovered_from(bytes: &[u8]) -> Result<DocState> {
     Ok(DocState::new(loaded.doc, None).with_versions(loaded.versions).with_branches(loaded.branches).unsaved())
 }
 
-/// The largest file opened or imported as a document. A `.figcraft` file keeps its images as
+/// The largest file opened or imported as a document. A `.neoxe` file keeps its images as
 /// they are, so a real one can be far larger than it unpacks to (#1313's took 7.4 GB); twice that
 /// opens, while a device, a pipe or an absurd file is refused before it is read (#1114).
 pub const MAX_DOCUMENT_FILE: u64 = 16 << 30;
@@ -404,8 +404,8 @@ pub(crate) fn sketch_line(ascent: f64, descent: f64, upem: f64, family: &str, si
     let natural = a.round() + d.round();
     let line = if TALL_LINE_FAMILIES.iter().any(|f| f.eq_ignore_ascii_case(family)) { (natural * 1.2).round() } else { natural };
     let sketch_baseline = line - d.round();
-    let figcraft_baseline = (line - (a + d)) / 2.0 + a;
-    (line, sketch_baseline - figcraft_baseline)
+    let neoxe_baseline = (line - (a + d)) / 2.0 + a;
+    (line, sketch_baseline - neoxe_baseline)
 }
 
 /// Text without a fixed line height takes the line Sketch drew it with (NeoXe's natural line,

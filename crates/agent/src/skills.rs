@@ -266,7 +266,7 @@ mod tests {
 
     #[test]
     fn the_persons_skill_replaces_a_builtin_one_of_the_same_name() {
-        let dir = std::env::temp_dir().join(format!("figcraft-skills-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-skills-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         save(&dir, "landing PAGE", "Ours", "Our rules", None).expect("saved");
         let skills = load(Some(&dir));
@@ -280,7 +280,7 @@ mod tests {
 
     #[test]
     fn a_skill_never_overwrites_another_with_the_same_file_name() {
-        let dir = std::env::temp_dir().join(format!("figcraft-skills-clash-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-skills-clash-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let first = save(&dir, "Brand voice", "", "One", None).expect("saved");
         assert!(save(&dir, "Brand-voice", "", "Two", None).is_err(), "a different skill, the same file");

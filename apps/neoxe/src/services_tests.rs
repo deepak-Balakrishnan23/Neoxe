@@ -12,7 +12,7 @@ use crate::services::Desktop;
 const ID: &str = "org.example.tiny";
 
 fn root(name: &str) -> std::path::PathBuf {
-    let r = std::env::temp_dir().join(format!("figcraft-prefs-{name}-{}", std::process::id()));
+    let r = std::env::temp_dir().join(format!("neoxe-prefs-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&r);
     std::fs::create_dir_all(&r).unwrap();
     r
@@ -23,9 +23,9 @@ fn plugin(root: &std::path::Path) -> std::path::PathBuf {
     let dir = root.join("tiny");
     std::fs::create_dir_all(&dir).unwrap();
     let manifest = json!({"id": ID, "name": "Tiny tool", "version": "1.0.0", "main": "tiny.wasm", "permissions": {"access": "read"}});
-    std::fs::write(dir.join("figcraft-plugin.json"), manifest.to_string()).unwrap();
+    std::fs::write(dir.join("neoxe-plugin.json"), manifest.to_string()).unwrap();
     let wasm =
-        wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "figcraft_run") (param i32) (result i32) i32.const 0))"#).unwrap();
+        wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "neoxe_run") (param i32) (result i32) i32.const 0))"#).unwrap();
     std::fs::write(dir.join("tiny.wasm"), wasm).unwrap();
     dir
 }
@@ -131,7 +131,7 @@ fn a_second_window_quitting_keeps_the_first_ones_recent_files() {
         s.prefs = Desktop::load_from(Some(dir.clone()), Arc::new(Mutex::new(None))).prefs.unwrap_or_default();
         s
     };
-    let (old, new) = ("C:/designs/Old.figcraft".to_string(), "C:/designs/New.figcraft".to_string());
+    let (old, new) = ("C:/designs/Old.neoxe".to_string(), "C:/designs/New.neoxe".to_string());
     write_prefs(&dir, &neoxe_engine::Prefs { recent_files: vec![old.clone()], ..Default::default() });
 
     let (mut a, mut b) = (window(), window());
@@ -149,10 +149,10 @@ fn the_next_dialog_starts_in_the_folder_of_the_last_pick() {
     use crate::services::{folder_to_remember, remembering, start_folder};
     use std::path::PathBuf;
     let dir = root("last-folder");
-    let file = dir.join("Poster.figcraft");
+    let file = dir.join("Poster.neoxe");
     assert_eq!(folder_to_remember(&file, false), Some(dir.clone()), "a file: its folder");
     assert_eq!(folder_to_remember(&dir, true), Some(dir.clone()), "a folder pick: the folder itself");
-    assert_eq!(folder_to_remember(std::path::Path::new("Poster.figcraft"), false), None, "a bare name has no folder");
+    assert_eq!(folder_to_remember(std::path::Path::new("Poster.neoxe"), false), None, "a bare name has no folder");
 
     let last = Arc::new(Mutex::new(None::<PathBuf>));
     let mut pick = remembering(last.clone(), Box::pin(std::future::ready(Some(file.clone()))), false);

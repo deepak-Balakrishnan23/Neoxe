@@ -49,7 +49,7 @@
     </td>
     <td width="25%" valign="top">
       <h3>🔌 Offline and private</h3>
-      Your files are plain <code>.neoxe</code> archives on your own disk (<code>.figcraft</code>, the name before the rename, still opens). No account, no telemetry, and nothing leaves your computer unless you share a file (<a href="#privacy-and-online-sharing">what sharing sends where</a>). SVG, PNG, JPG, WebP and PDF in and out; <code>.fig</code> files open (best effort), and so do designs exported as the public REST API file JSON, with their prototypes and variables.
+      Your files are plain <code>.neoxe</code> archives on your own disk. No account, no telemetry, and nothing leaves your computer unless you share a file (<a href="#privacy-and-online-sharing">what sharing sends where</a>). SVG, PNG, JPG, WebP and PDF in and out; <code>.fig</code> files open (best effort), and so do designs exported as the public REST API file JSON, with their prototypes and variables.
     </td>
     <td width="25%" valign="top">
       <h3>🤖 Agent-ready</h3>
@@ -176,7 +176,7 @@ exposes to agents, and exported at 2x by NeoXe's own renderer. The source files 
   <tr>
     <td width="50%" valign="top">
       <h3>Type that sets beautifully</h3>
-      Text edited in place on the canvas (with inline IME composition), mixed styles within a paragraph, auto width and auto height, line height, letter and paragraph spacing, decoration, case, lists, OpenType features, variable font axes and text styles, right-to-left and mixed-direction text (Arabic, Hebrew) with the Unicode bidi algorithm, shaped with HarfRust and the open fonts from craft-fonts plus your system fonts.
+      Text edited in place on the canvas (with inline IME composition), mixed styles within a paragraph, auto width and auto height, line height, letter and paragraph spacing, decoration, case, lists, OpenType features, variable font axes and text styles, right-to-left and mixed-direction text (Arabic, Hebrew) with the Unicode bidi algorithm, shaped with HarfRust and the open fonts bundled in `fonts/` plus your system fonts.
     </td>
     <td width="50%" valign="top">
       <h3>Prototype and hand off</h3>
@@ -234,10 +234,10 @@ cargo test --workspace                     # the test suite
 cargo xtask ci                             # fmt, clippy, tests, layering and asset checks
 ```
 
-Fonts for the UI and the Text tool come from [craft-fonts](https://github.com/storytold/craft-fonts), cloned into this repository as `craft-fonts/` (git-ignored); without it NeoXe falls back to your system fonts.
+Fonts for the UI and the Text tool come from the `fonts/` folder in this repository (git-ignored, so the font files stay out of the repo); without it NeoXe falls back to your system fonts.
 
 ```sh
-git clone https://github.com/storytold/craft-fonts craft-fonts
+# put the font files in fonts/ (fonts/fonts/manifest.txt and the font folders)
 ```
 
 If you clone it after a first build, run `cargo clean -p neoxe-text` once so the next build embeds the fonts.
@@ -294,14 +294,8 @@ The default server's terms are in [`docs/online-sharing-terms.md`](docs/online-s
 NeoXe is dual-licensed under [MIT](LICENSE-MIT) or [Apache-2.0](LICENSE-APACHE), at your option.
 Required notices are in [NOTICE](NOTICE).
 
-NeoXe is based on [FigCraft](https://github.com/storytold/figcraft) by the ArtCraft team and
-community, used under its MIT OR Apache-2.0 license. Copyright (c) 2026 ArtCraft Team and the
-FigCraft contributors, and the NeoXe contributors.
-
-The ArtCraft name, wordmark and logos are trademarks of the ArtCraft Team and are **not** covered by
-that license. As its fork terms require, they have been removed from this repository: the app icon
-and wordmark here are NeoXe's own, and nothing in this project is made, sponsored or endorsed by
-the ArtCraft Team.
+NeoXe builds on open-source work used under its MIT OR Apache-2.0 license; the original copyright
+notices are kept in [NOTICE](NOTICE) and the license files.
 
 Every icon is drawn in code or made for this project, and bundled fonts, images and other assets
 keep their own open licenses; each is listed with its author, source and license in

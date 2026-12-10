@@ -171,21 +171,20 @@ pub struct Prefs {
     /// in force.
     #[serde(skip_serializing_if = "BTreeMap::is_empty", deserialize_with = "crate::keymap::read_custom")]
     pub shortcuts: BTreeMap<String, Vec<String>>,
-    /// What agents the ArtCraft Launcher's switch lets into the open window may do (`pref.agents`,
-    /// the Agents page of Preferences): the port they connect on, the folders they open from and
+    /// What agents may do (`pref.agents`): the port they connect on, the folders they open from and
     /// save to, and what `neoxe-cli mcp` does while NeoXe is closed. `neoxe-cli` reads the
     /// same key from the saved preferences.
     #[serde(skip_serializing_if = "is_default_agents", deserialize_with = "read_agents")]
     pub agents: AgentSettings,
     /// The collaboration servers agents in the open window may reach (`pref.agents`
-    /// `allowedServers`, the AI agents page of Preferences), as `--automation-allow-server` gives
+    /// `allowedServers`), as `--automation-allow-server` gives
     /// them to `neoxe-cli mcp`: `ws://` or `wss://` addresses, never with a key. Empty: agents
     /// reach no server.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub agent_servers: Vec<String>,
 }
 
-/// The agent settings every Craft app saves (camelCase: `controlPort`, `readRoot`, `writeRoot`,
+/// The agent settings (craft-control's) (camelCase: `controlPort`, `readRoot`, `writeRoot`,
 /// `whenAppClosed`).
 pub use craft_control::agents::{AgentSettings, WhenAppClosed};
 

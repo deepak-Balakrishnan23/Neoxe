@@ -16,8 +16,8 @@ fn path_str(p: &std::path::Path) -> String {
 
 #[test]
 fn a_saved_library_link_holds_no_absolute_path() {
-    let d = std::env::temp_dir().join(format!("figcraft-relative-link-{}", std::process::id()));
-    let (lib, page) = (d.join("lib").join("Library.figcraft"), d.join("pages").join("Page.figcraft"));
+    let d = std::env::temp_dir().join(format!("neoxe-relative-link-{}", std::process::id()));
+    let (lib, page) = (d.join("lib").join("Library.neoxe"), d.join("pages").join("Page.neoxe"));
     std::fs::create_dir_all(lib.parent().unwrap()).unwrap();
     std::fs::create_dir_all(page.parent().unwrap()).unwrap();
     let mut l = Session::new();
@@ -34,7 +34,7 @@ fn a_saved_library_link_holds_no_absolute_path() {
 
     let (saved, _) = neoxe_format::load_bytes(&std::fs::read(&page).unwrap()).unwrap();
     let saved = &saved.libraries.enabled[0];
-    assert_eq!(saved.path, "../lib/Library.figcraft", "only the way from the page's folder");
+    assert_eq!(saved.path, "../lib/Library.neoxe", "only the way from the page's folder");
     assert!(saved.relative.is_empty(), "nothing else holds a path");
 
     // Opened again, the link finds the library.
@@ -53,10 +53,10 @@ fn a_server_link_is_saved_as_it_is() {
     let server = "wss://example.test/library/abc".to_string();
     doc.libraries_mut().enabled.push(neoxe_doc::LibraryLink {
         path: server.clone(),
-        relative: "../old/Library.figcraft".into(),
+        relative: "../old/Library.neoxe".into(),
         ..Default::default()
     });
-    crate::library::relate_links(&mut doc, &path_str(&std::env::temp_dir().join("Page.figcraft")));
+    crate::library::relate_links(&mut doc, &path_str(&std::env::temp_dir().join("Page.neoxe")));
     let link = &doc.libraries.enabled[0];
     assert_eq!(link.path, server, "a server link has no folder to be relative to");
     assert!(link.relative.is_empty(), "the old relative copy goes");

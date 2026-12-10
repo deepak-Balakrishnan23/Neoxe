@@ -263,7 +263,7 @@ pub(super) fn text_layers_text(doc: &neoxe_doc::Document, ids: &[neoxe_doc::Node
 }
 
 /// The layers as SVG text for other apps (None when the export fails).
-pub(super) fn figcraft_svg_export(doc: &neoxe_doc::Document, ids: &[neoxe_doc::NodeId]) -> Option<String> {
+pub(super) fn neoxe_svg_export(doc: &neoxe_doc::Document, ids: &[neoxe_doc::NodeId]) -> Option<String> {
     let bytes = neoxe_engine::cmd::file::export_bytes(doc, ids, neoxe_doc::ExportFormat::Svg, 1.0).ok()?;
     String::from_utf8(bytes).ok()
 }

@@ -13,9 +13,9 @@ fn a_file_put_on_a_server_keeps_its_published_library_when_saved() {
     s.execute("style.create", &json!({"type": "paint", "name": "Brand", "value": "#ff0000"})).unwrap();
     s.execute("library.publish", &json!({})).unwrap();
     let library = s.doc().unwrap().published.clone().expect("the file's library");
-    let dir = std::env::temp_dir().join(format!("figcraft-live-library-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-live-library-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("system.figcraft");
+    let path = dir.join("system.neoxe");
     s.execute("file.saveAs", &json!({"path": path})).unwrap();
 
     s.execute("collab.publish", &json!({"server": "ws://127.0.0.1:47900/?key=k"})).unwrap();

@@ -9,7 +9,7 @@ fn id(v: &Value) -> u64 {
 }
 
 fn temp(name: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-penpot-export-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-penpot-export-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir.join(name)
 }

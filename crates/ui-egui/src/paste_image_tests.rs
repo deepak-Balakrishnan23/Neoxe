@@ -258,7 +258,7 @@ fn pasting_an_image_keeps_the_other_fills_variables() {
 
 /// An image layer copied in NeoXe pastes as a layer, a selected shape or not.
 #[test]
-fn an_image_layer_copied_in_figcraft_pastes_as_a_layer() {
+fn an_image_layer_copied_in_neoxe_pastes_as_a_layer() {
     let mut w = Win::new();
     w.copy_image_elsewhere();
     w.cmd_v();

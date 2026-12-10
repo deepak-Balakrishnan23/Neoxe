@@ -565,7 +565,7 @@ pub fn run_script(script: &str, input: Option<&str>, out: Option<&str>, strict: 
 }
 
 /// Link the components of `file` (a `.neoxe`) to their code as `mappings` (a
-/// `figcraft.connect.json`) says, and save it in place unless `dry_run`. Prints what was linked;
+/// `neoxe.connect.json`) says, and save it in place unless `dry_run`. Prints what was linked;
 /// entries that were skipped are warnings on stderr, and linking nothing fails (exit code 1).
 pub fn connect_publish(file: &str, mappings: &str, dry_run: bool, io: &mut Io) -> CliResult<i32> {
     if !neoxe_format::is_doc_ext(&ext(file)) {
@@ -735,13 +735,13 @@ mod tests {
     #[test]
     fn connect_publish_links_components_and_saves_the_file() {
         let dir = temp_dir("connect");
-        let file = dir.join("ui.figcraft");
+        let file = dir.join("ui.neoxe");
         let file = file.to_str().unwrap();
         let mut s = Session::new();
         let frame = s.execute("frame.create", &json!({"x": 0, "y": 0, "width": 100, "height": 40, "name": "Card"})).unwrap();
         s.execute("component.create", &json!({"ids": [frame["id"]]})).unwrap();
         s.execute("file.saveAs", &json!({"path": file})).unwrap();
-        let mappings = dir.join("figcraft.connect.json");
+        let mappings = dir.join("neoxe.connect.json");
         let link =
             |component: &str| json!({"component": component, "language": "react", "importPath": "@acme/ui", "name": "Card", "template": "<Card />"});
         std::fs::write(&mappings, json!({"version": 1, "links": [link("Card"), link("Nope")]}).to_string()).unwrap();
@@ -781,7 +781,7 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let out = dir.join("out.figcraft");
+        let out = dir.join("out.neoxe");
         assert_eq!(run_script(script.to_str().unwrap(), None, Some(out.to_str().unwrap()), false, io!()).unwrap(), 0);
 
         let mut s = Session::empty();
@@ -811,7 +811,7 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let out = dir.join("out.figcraft");
+        let out = dir.join("out.neoxe");
         assert_eq!(run_script(script.to_str().unwrap(), None, Some(out.to_str().unwrap()), false, io!()).unwrap(), 0);
 
         let mut s = Session::empty();
@@ -847,7 +847,7 @@ mod tests {
             ]"#,
         )
         .unwrap();
-        let out = dir.join("out.figcraft");
+        let out = dir.join("out.neoxe");
         // The failure is the script's, not the call's: the CLI reports it and exits non-zero.
         assert_eq!(run_script(script.to_str().unwrap(), None, Some(out.to_str().unwrap()), false, io!()).unwrap(), 1);
         assert!(!out.exists(), "a script that failed writes nothing");
@@ -857,11 +857,11 @@ mod tests {
     #[test]
     fn a_script_output_over_its_input_is_refused_whichever_tab_the_script_left_active() {
         let dir = temp_dir("script-images-left-out");
-        let input = dir.join("big.figcraft");
+        let input = dir.join("big.neoxe");
         std::fs::write(&input, b"kept").unwrap();
-        let link = dir.join("link.figcraft");
+        let link = dir.join("link.neoxe");
         std::fs::hard_link(&input, &link).unwrap();
-        let (input, link, other) = (input.to_str().unwrap(), link.to_str().unwrap(), dir.join("other.figcraft"));
+        let (input, link, other) = (input.to_str().unwrap(), link.to_str().unwrap(), dir.join("other.neoxe"));
         let duplicate = Session::new();
         let active = duplicate.ds().unwrap();
 

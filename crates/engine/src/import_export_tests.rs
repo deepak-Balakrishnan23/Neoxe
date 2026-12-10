@@ -50,7 +50,7 @@ fn fill_hex(n: &Node) -> Option<String> {
 }
 
 fn temp_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     dir
 }

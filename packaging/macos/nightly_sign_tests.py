@@ -209,7 +209,7 @@ class Fixture:
         commit = git("rev-parse", "HEAD").strip()
         version = VERSION[:-12] + commit[:12]
         # Generated licence text exercises the copier without depending on a font checkout.
-        fonts = self.root / "craft-fonts"
+        fonts = self.root / "fonts"
         for family, data in font_licences.items():
             licence = fonts / "fonts" / family / "OFL.txt"
             licence.parent.mkdir(parents=True)
@@ -222,7 +222,7 @@ class Fixture:
             "printf \"#!/bin/sh\\necho 'NeoXe %s (nightly-v1)'\\n\" \"$NEOXE_VERSION\" >\"$gui\"\n",
         )
         result = self.run(checkout / "packaging/macos/nightly.sh", "--arch", "aarch64", **dict.fromkeys(SECRETS),
-                          DIST=str(self.dist), CARGO_TARGET_DIR=str(self.root / "target"), CRAFT_FONTS_DIR=str(fonts),
+                          DIST=str(self.dist), CARGO_TARGET_DIR=str(self.root / "target"), NEOXE_FONTS_DIR=str(fonts),
                           NEOXE_BUILD_CHANNEL="nightly-v1", NEOXE_VERSION=version,
                           NEOXE_BUILD_SHA=commit, NEOXE_BUILD_DATE="2026-11-24")
         assert result.returncode == 0, result.stdout
@@ -275,7 +275,7 @@ class Checks(unittest.TestCase):
                        DETAILS.replace("Timestamp=24 Nov 2026\n", "Signed Time=24 Nov 2026\n"),
                        "Identifier=neoxe-1234\nSignature=adhoc\nTeamIdentifier=not set\n",
                        DETAILS.replace("com.neoxe.app.nightly", "com.neoxe.app"),
-                       DETAILS.replace("com.neoxe.app.nightly", "aiXstorytellerXneoxeXnightly")):
+                       DETAILS.replace("com.neoxe.app.nightly", "comXneoxeXappXnightly")):
             with self.subTest(broken=broken):
                 self.assertNotEqual(lib("mac_nightly_check_signature", broken, TEAM)[0], 0)
         self.assertNotEqual(lib("mac_nightly_check_signature", DETAILS, "ZZZZZ99999")[0], 0, "another team")

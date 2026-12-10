@@ -1,4 +1,4 @@
-//! The plugin manifest, `figcraft-plugin.json`: who the plugin is, which module to run, the menu
+//! The plugin manifest, `neoxe-plugin.json`: who the plugin is, which module to run, the menu
 //! commands it adds (with their parameters) and the permissions it asks for. Also the panel a
 //! plugin shows while it runs (ABI v2), whose controls are parameters too.
 
@@ -6,7 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 /// The manifest's file name.
-pub const MANIFEST_FILE: &str = "figcraft-plugin.json";
+pub const MANIFEST_FILE: &str = "neoxe-plugin.json";
 /// The plugin API version this build implements (`api` in the manifest).
 pub const API_VERSION: u32 = 9;
 /// Largest manifest read.
@@ -412,7 +412,7 @@ impl Manifest {
         }
     }
 
-    /// `permissions.libraries`: API 8, a few plain `.neoxe` file names of the plugin's assets (`.figcraft` still accepted).
+    /// `permissions.libraries`: API 8, a few plain `.neoxe` file names of the plugin's assets (`.neoxe` still accepted).
     fn check_libraries(&self) -> Result<(), String> {
         let libs = &self.permissions.libraries;
         if libs.is_empty() {
@@ -430,8 +430,8 @@ impl Manifest {
         for l in libs {
             let name = l.to_ascii_lowercase();
             // Both names: a plugin published before the extension was renamed still declares
-            // `.figcraft`, and nothing about the file it ships changed.
-            let is_library = name.ends_with(".neoxe") || name.ends_with(".figcraft");
+            // `.neoxe`, and nothing about the file it ships changed.
+            let is_library = name.ends_with(".neoxe") || name.ends_with(".neoxe");
             crate::bundle::check_asset_name(l)
                 .ok()
                 .filter(|()| is_library)

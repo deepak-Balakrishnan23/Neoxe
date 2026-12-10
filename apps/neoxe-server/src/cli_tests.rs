@@ -38,8 +38,8 @@ fn parsing() {
     );
     assert_eq!(parse(&args(&["files"])).unwrap().command, Command::Files { sort: Sort::Id });
     assert_eq!(
-        parse(&args(&["files", "add", "d.figcraft", "--name", "Home"])).unwrap().command,
-        Command::AddFile { path: "d.figcraft".into(), name: Some("Home".into()) }
+        parse(&args(&["files", "add", "d.neoxe", "--name", "Home"])).unwrap().command,
+        Command::AddFile { path: "d.neoxe".into(), name: Some("Home".into()) }
     );
     assert_eq!(parse(&args(&["key", "--rotate"])).unwrap().command, Command::Key { rotate: true });
     assert_eq!(parse(&args(&["-h"])).unwrap().command, Command::Help);
@@ -106,7 +106,7 @@ fn managing_through_the_running_server() {
 #[test]
 fn adding_a_file_from_disk() {
     let dir = TempDir::new("cli-add");
-    let design = dir.path().join("Landing page.figcraft");
+    let design = dir.path().join("Landing page.neoxe");
     neoxe_format::save_file(&Document::new("Landing"), &design, None).unwrap();
     let add = |name: Option<&str>| run(dir.path(), Command::AddFile { path: design.clone(), name: name.map(str::to_string) });
     // On the directory: named after the file.

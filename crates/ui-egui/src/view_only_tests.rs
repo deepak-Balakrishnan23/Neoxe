@@ -25,7 +25,7 @@ fn two_frames() -> (Vec<u8>, NodeId, NodeId) {
 /// A window that only presents the file whose contents arrive as `contents`, from frame `start`.
 fn viewer(contents: Result<Vec<u8>, String>, start: Option<&str>) -> Ui {
     let mut u = Ui::new(Session::empty());
-    crate::view_only::open(&mut u.app, "Proto.figcraft", Box::pin(std::future::ready(contents)), start.map(str::to_string));
+    crate::view_only::open(&mut u.app, "Proto.neoxe", Box::pin(std::future::ready(contents)), start.map(str::to_string));
     u.frames(8, Vec::new);
     u
 }
@@ -84,10 +84,10 @@ fn a_frame_the_file_lacks_starts_where_present_starts() {
 
 #[test]
 fn without_a_file_or_a_frame_the_window_says_why() {
-    let u = viewer(Err("Couldn't download Proto.figcraft: 404 Not Found".into()), None);
+    let u = viewer(Err("Couldn't download Proto.neoxe: 404 Not Found".into()), None);
     assert!(u.app.ui.present.is_none());
-    assert!(note(&u).contains("Proto.figcraft"), "{}", note(&u));
-    assert_eq!(u.app.ui.last_error.as_deref(), Some("Couldn't download Proto.figcraft: 404 Not Found"), "the reason shows too");
+    assert!(note(&u).contains("Proto.neoxe"), "{}", note(&u));
+    assert_eq!(u.app.ui.last_error.as_deref(), Some("Couldn't download Proto.neoxe: 404 Not Found"), "the reason shows too");
 
     let empty = neoxe_engine::cmd::file::file_bytes(Session::new().ds().unwrap()).unwrap();
     let u = viewer(Ok(empty), None);

@@ -38,9 +38,9 @@ fn a_render_without_ids_draws_the_selection_as_file_export_does() {
 
 #[test]
 fn save_chosen_again_while_writing_saves_the_tab_it_was_chosen_in() {
-    let dir = std::env::temp_dir().join(format!("figcraft-save-again-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-save-again-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (a, b) = (dir.join("a.figcraft"), dir.join("b.figcraft"));
+    let (a, b) = (dir.join("a.neoxe"), dir.join("b.neoxe"));
     let mut s = Session::new();
     s.execute("file.saveAs", &json!({"path": a.to_string_lossy()})).unwrap();
     s.execute("file.new", &json!({})).unwrap();
@@ -65,11 +65,11 @@ fn save_chosen_again_while_writing_saves_the_tab_it_was_chosen_in() {
 
 #[test]
 fn save_chosen_again_by_a_confined_request_keeps_its_roots() {
-    let dir = std::env::temp_dir().join(format!("figcraft-save-again-roots-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-save-again-roots-{}", std::process::id()));
     let (inside, outside) = (dir.join("inside"), dir.join("outside"));
     std::fs::create_dir_all(&inside).unwrap();
     std::fs::create_dir_all(&outside).unwrap();
-    let file = outside.join("doc.figcraft");
+    let file = outside.join("doc.neoxe");
     let mut s = Session::new();
     s.execute("file.saveAs", &json!({"path": file.to_string_lossy()})).unwrap();
     let mut app = FigApp::new(s, Box::new(NoServices));

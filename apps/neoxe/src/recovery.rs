@@ -460,7 +460,6 @@ pub fn recover_all(root: &Path, s: &mut Session) -> Recovered {
     let mut out = Recovered::default();
     let Ok(entries) = std::fs::read_dir(root) else { return out };
     let mut open = |file: &Path, lock: Option<&Arc<File>>, s: &mut Session| {
-        // Either extension: a copy left by a build from before the rename still comes back.
         if !file.extension().and_then(|e| e.to_str()).is_some_and(neoxe_format::is_doc_ext) {
             return;
         }
@@ -513,7 +512,7 @@ pub fn recover_all(root: &Path, s: &mut Session) -> Recovered {
         }
         // The notes go with their copies (one whose copy stays, stays with it).
         let has_copy =
-            |f: &std::path::Path| f.with_extension(neoxe_format::DOC_EXT).exists() || f.with_extension(neoxe_format::LEGACY_DOC_EXT).exists();
+            |f: &std::path::Path| f.with_extension(neoxe_format::DOC_EXT).exists();
         for f in files.iter().filter(|f| f.extension().is_some_and(|e| e == ONLINE) && !has_copy(f)) {
             let _ = std::fs::remove_file(f);
         }

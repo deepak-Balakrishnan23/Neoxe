@@ -84,13 +84,13 @@ fn a_tool_call_becomes_a_control_request_and_its_answer_comes_back() {
 
 #[test]
 fn conversations_are_saved_per_document_and_do_not_share_a_slug() {
-    let dir = std::env::temp_dir().join(format!("figcraft-chat-ui-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-chat-ui-{}", std::process::id()));
     let mut chat = Chat::default();
     chat.chats_dir = Some(dir.clone());
-    chat.doc_key = Some(crate::chat::slug("/work/a.figcraft"));
+    chat.doc_key = Some(crate::chat::slug("/work/a.neoxe"));
     chat.entries.push(Entry::User("first".into()));
     chat.save_entries();
-    let other = crate::chat::slug("/work/b.figcraft");
+    let other = crate::chat::slug("/work/b.neoxe");
     assert_ne!(chat.doc_key.as_deref(), Some(other.as_str()), "two files, two conversations");
     let mut again = Chat::default();
     again.chats_dir = Some(dir.clone());
@@ -128,11 +128,11 @@ fn the_permission_card_names_the_path_it_would_write() {
 
 #[test]
 fn a_new_chat_keeps_the_last_one_in_the_history_and_it_opens_again() {
-    let dir = std::env::temp_dir().join(format!("figcraft-chat-history-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-chat-history-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     let mut chat = Chat::default();
     chat.chats_dir = Some(dir.clone());
-    chat.doc_key = Some(crate::chat::slug("/work/b.figcraft"));
+    chat.doc_key = Some(crate::chat::slug("/work/b.neoxe"));
     chat.entries.push(Entry::User("first request".into()));
     chat.save_entries();
     chat.new_conversation();

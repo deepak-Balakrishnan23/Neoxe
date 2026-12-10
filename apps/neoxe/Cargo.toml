@@ -19,11 +19,11 @@ neoxe-text = { workspace = true }
 # Shared decision of who draws the window frame on Linux (compositor vs. app), replacing the
 # bespoke Wayland xdg-decoration probe. The `rev` is set in `[workspace.dependencies]`.
 craft-window = { workspace = true }
-# The suite's settings folder: `NEOXE_CONFIG_DIR`, a portable marker, then the platform folder.
+# The settings folder: `NEOXE_CONFIG_DIR`, a portable marker, then the platform folder.
 craft-settings = { workspace = true }
 # Shared nightly profile isolation, launch protocol, and security fence.
 craft-nightly = { workspace = true }
-# The control channel's token and the ArtCraft Launcher's agents switch (src/agents.rs).
+# The control channel's token (src/agents.rs).
 craft-control = { workspace = true }
 # The agents channel's requests (`AgentLink`), forwarded to NeoXe's control methods.
 craft-automation = { workspace = true, features = ["agents", "ui"] }
@@ -54,10 +54,9 @@ windows = { version = "0.62", default-features = false, features = [
     "Gaming_Input",
 ] }
 # The custom title bar's window styles (src/window_frame.rs): safe Win32 wrappers (MIT); the `user`
-# feature is User32.dll only. Same version as DesignCraft and PhotoCraft.
+# feature is User32.dll only.
 # `shell` is the process identity the Nightly sets for its own taskbar group (process_identity.rs).
-# `advapi` reads the open command PhotoCraft's installer registered (Edit in PhotoCraft, services.rs).
-winsafe = { version = "0.0.29", default-features = false, features = ["user", "shell", "advapi"] }
+winsafe = { version = "0.0.29", default-features = false, features = ["user", "shell"] }
 
 # The system colour scheme (org.freedesktop.portal.Settings): winit reports no theme on Linux and
 # the BSDs, so the interface's "system" mode follows the portal's instead. zbus comes in through
@@ -70,9 +69,8 @@ zbus = { version = "5", default-features = false, features = ["async-io", "block
 # forbids; rustix is already in the build at this version, and this adds only its `process` module.
 rustix = { version = "1.1", default-features = false, features = ["std", "process"] }
 
-# Finder double-clicks, Open With, Dock drops and `open -a NeoXe file.figcraft` arrive as a
-# kAEOpenDocuments Apple event, which winit 0.30 doesn't handle. This crate (also used by GridCraft,
-# EffectCraft and PhotoCraft) registers the handler behind a safe API (Objective-C interop needs
+# Finder double-clicks, Open With, Dock drops and `open -a NeoXe file.neoxe` arrive as a
+# kAEOpenDocuments Apple event, which winit 0.30 doesn't handle. This crate registers the handler behind a safe API (Objective-C interop needs
 # unsafe, which the workspace forbids). Pinned exactly: review the diff before bumping.
 [target.'cfg(target_os = "macos")'.dependencies]
 fmv-macos-events = "=0.1.0"

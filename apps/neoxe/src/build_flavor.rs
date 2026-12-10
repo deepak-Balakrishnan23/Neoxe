@@ -2,7 +2,7 @@
 
 pub use craft_nightly::BuildFlavor;
 
-pub const COMPILED: BuildFlavor = if cfg!(figcraft_nightly_v1) { BuildFlavor::NightlyV1 } else { BuildFlavor::Stable };
+pub const COMPILED: BuildFlavor = if cfg!(neoxe_nightly_v1) { BuildFlavor::NightlyV1 } else { BuildFlavor::Stable };
 
 pub fn needs_native_error(flavor: BuildFlavor, desktop_session: bool) -> bool {
     desktop_session && flavor == BuildFlavor::NightlyV1

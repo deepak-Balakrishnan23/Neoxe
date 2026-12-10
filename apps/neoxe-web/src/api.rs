@@ -18,7 +18,7 @@
 //! ```js
 //! await neoxe.openFile("home.fig", bytes)                            // `file.open` with the bytes
 //! neoxe.captureDownloads(true)                                       // saves stay in the page…
-//! neoxe.files(); await neoxe.readFile("home.figcraft")            // …to be read back
+//! neoxe.files(); await neoxe.readFile("home.neoxe")            // …to be read back
 //! await neoxe.inspect()                                              // `document.inspect`
 //! ```
 //!

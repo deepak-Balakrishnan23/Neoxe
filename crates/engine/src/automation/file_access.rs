@@ -123,7 +123,7 @@ impl Roots {
     }
 }
 
-/// The `agent_folders` answer (`agent.folders`) for requests confined to `roots`: the suite's
+/// The `agent_folders` answer (`agent.folders`) for requests confined to `roots`: the shared
 /// `{read_folder, write_folder}` (`null` for a direction they may not use) with `confined`
 /// (`false`: not confined, as on the `--control` channel of an app started without roots).
 #[cfg(not(target_arch = "wasm32"))]
@@ -632,9 +632,9 @@ pub fn open_capped(path: impl AsRef<Path>, max: u64) -> Result<(PathBuf, std::fs
     Ok((p, f, meta.len()))
 }
 
-/// If `path` is a native `.figcraft` ZIP archive on disk, open it directly through the seekable
+/// If `path` is a native `.neoxe` ZIP archive on disk, open it directly through the seekable
 /// lazy-image reader without copying the whole file into memory (#1313). Returns `Ok(None)` if
-/// the file is not a native `.figcraft` ZIP (e.g. bare JSON, `.fig`, `.sketch`), leaving the
+/// the file is not a native `.neoxe` ZIP (e.g. bare JSON, `.fig`, `.sketch`), leaving the
 /// caller to fall back to the byte-buffer loader.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn load_native_file(path: impl AsRef<Path>, max: u64) -> Result<Option<neoxe_format::Loaded>> {
@@ -647,7 +647,7 @@ pub fn load_native_file(path: impl AsRef<Path>, max: u64) -> Result<Option<neoxe
         .map_err(|e| EngineError::Other(e.to_string()))
 }
 
-/// Stream a `.figcraft` archive with history and branches directly to `path` through a sibling
+/// Stream a `.neoxe` archive with history and branches directly to `path` through a sibling
 /// staging file and atomic rename, enforcing automation write roots (#1313). `before_replace` runs
 /// right before the rename and can still refuse it; what it returns is held until the rename is
 /// done. Returns bytes written.

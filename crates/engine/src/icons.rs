@@ -108,7 +108,7 @@ pub fn use_dir(dir: PathBuf) {
     let _ = DIR.set(dir);
 }
 
-/// The icons folder: `NeoXe/Icons` in the platform's folder for app data (beside the suite's
+/// The icons folder: `NeoXe/Icons` in the platform's folder for app data (beside the shared
 /// font store). NeoXe's own folder: it is read and written outside any automation roots
 /// ([`fa::app_owned`]), with names no command chooses.
 pub fn dir() -> Option<PathBuf> {
@@ -117,7 +117,7 @@ pub fn dir() -> Option<PathBuf> {
     }
     // This crate's tests never touch the user's icons.
     if cfg!(test) {
-        return Some(std::env::temp_dir().join(format!("figcraft-icons-tests-{}", std::process::id())));
+        return Some(std::env::temp_dir().join(format!("neoxe-icons-tests-{}", std::process::id())));
     }
     let store = craft_font_catalog::font_store_dir(&craft_font_catalog::FontEnv::from_process())?;
     Some(store.with_file_name("NeoXe").join("Icons"))
@@ -307,7 +307,7 @@ fn download(_: &mut Session, p: &Value) -> Result<Value> {
     }
     let dir = dir().ok_or_else(|| EngineError::Other("this system has no folder for app data".into()))?;
     set(lib.id, Download::Running { done: 0, total: lib.size });
-    let spawned = std::thread::Builder::new().name("figcraft-icon-download".into()).spawn(move || {
+    let spawned = std::thread::Builder::new().name("neoxe-icon-download".into()).spawn(move || {
         let done = fetch(lib).and_then(|tgz| unpack(lib, &tgz, &dir));
         set(lib.id, done.map_or_else(Download::Failed, |_| Download::Installed));
     });

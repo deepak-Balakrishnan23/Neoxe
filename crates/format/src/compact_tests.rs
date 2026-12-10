@@ -1,4 +1,4 @@
-//! Tests for compact `.figcraft` mirror-delta and vector-table encoding.
+//! Tests for compact `.neoxe` mirror-delta and vector-table encoding.
 
 use neoxe_doc::color::{Color, Paint};
 use neoxe_doc::geom::{Affine, Point};
@@ -121,7 +121,7 @@ fn mirrored_layers_are_elided_and_roundtrip_deterministically() {
     assert!(val_issues.is_empty(), "{val_issues:?}");
     assert_docs_exact(&doc, &from_val);
 
-    // Full `.figcraft` archive + preview still works cleanly.
+    // Full `.neoxe` archive + preview still works cleanly.
     let archive = save_bytes(&doc, None).unwrap();
     let (loaded, load_issues) = load_bytes(&archive).unwrap();
     assert!(load_issues.is_empty(), "{load_issues:?}");
@@ -225,7 +225,7 @@ fn cyclic_source_pointers_fall_back_on_encode_and_are_rejected_on_decode() {
     assert_docs_exact(&doc, &back);
 
     // Hand-crafted cyclic mirror JSON is rejected cleanly.
-    let cyclic = r#"{"format":"figcraft","version":1,"imageIndex":[],"name":"C","pages":[1],"next_id":4,"nodes":{
+    let cyclic = r#"{"format":"neoxe","version":1,"imageIndex":[],"name":"C","pages":[1],"next_id":4,"nodes":{
         "1":{"id":1,"name":"Page","type":"page","width":0.0,"height":0.0,"children":[2,3]},
         "2":{"mirror":true,"id":2,"source":3,"parent":1},
         "3":{"mirror":true,"id":3,"source":2,"parent":1}
@@ -233,13 +233,13 @@ fn cyclic_source_pointers_fall_back_on_encode_and_are_rejected_on_decode() {
     assert!(matches!(from_json(cyclic), Err(FormatError::Corrupt(_))));
 
     // Self-mirror and missing source are rejected cleanly.
-    let self_mirror = r#"{"format":"figcraft","version":1,"imageIndex":[],"name":"C","pages":[1],"next_id":3,"nodes":{
+    let self_mirror = r#"{"format":"neoxe","version":1,"imageIndex":[],"name":"C","pages":[1],"next_id":3,"nodes":{
         "1":{"id":1,"name":"Page","type":"page","width":0.0,"height":0.0,"children":[2]},
         "2":{"mirror":true,"id":2,"source":2,"parent":1}
     }}"#;
     assert!(matches!(from_json(self_mirror), Err(FormatError::Corrupt(_))));
 
-    let missing_source = r#"{"format":"figcraft","version":1,"imageIndex":[],"name":"C","pages":[1],"next_id":3,"nodes":{
+    let missing_source = r#"{"format":"neoxe","version":1,"imageIndex":[],"name":"C","pages":[1],"next_id":3,"nodes":{
         "1":{"id":1,"name":"Page","type":"page","width":0.0,"height":0.0,"children":[2]},
         "2":{"mirror":true,"id":2,"source":999,"parent":1}
     }}"#;
@@ -248,13 +248,13 @@ fn cyclic_source_pointers_fall_back_on_encode_and_are_rejected_on_decode() {
 
 #[test]
 fn invalid_vector_refs_and_amplification_bombs_are_rejected() {
-    let bad_ref = r#"{"format":"figcraft","version":1,"imageIndex":[],"name":"V","pages":[1],"next_id":3,"vectors":[],"nodes":{
+    let bad_ref = r#"{"format":"neoxe","version":1,"imageIndex":[],"name":"V","pages":[1],"next_id":3,"vectors":[],"nodes":{
         "1":{"id":1,"name":"Page","type":"page","width":0.0,"height":0.0,"children":[2]},
         "2":{"id":2,"name":"Bad","type":"vector","vectorRef":0,"parent":1,"width":10.0,"height":10.0}
     }}"#;
     assert!(matches!(from_json(bad_ref), Err(FormatError::Corrupt(_))));
 
-    let both_net_and_ref = r#"{"format":"figcraft","version":1,"imageIndex":[],"name":"V","pages":[1],"next_id":3,"vectors":[{"vertices":[],"segments":[],"regions":[]}],"nodes":{
+    let both_net_and_ref = r#"{"format":"neoxe","version":1,"imageIndex":[],"name":"V","pages":[1],"next_id":3,"vectors":[{"vertices":[],"segments":[],"regions":[]}],"nodes":{
         "1":{"id":1,"name":"Page","type":"page","width":0.0,"height":0.0,"children":[2]},
         "2":{"id":2,"name":"Bad","type":"vector","vectorRef":0,"network":{"vertices":[],"segments":[],"regions":[]},"parent":1,"width":10.0,"height":10.0}
     }}"#;
@@ -273,7 +273,7 @@ fn invalid_vector_refs_and_amplification_bombs_are_rejected() {
     assert_eq!(loaded.node_count(), doc.node_count());
 
     // Unicode-escaped `"vector\u0052ef"` is still routed through the compact parser.
-    let escaped = r#"{"format":"figcraft","version":1,"imageIndex":[],"name":"Esc","pages":[1],"next_id":3,"vectors":[{"vertices":[{"x":0.0,"y":0.0}],"segments":[],"regions":[]}],"nodes":{
+    let escaped = r#"{"format":"neoxe","version":1,"imageIndex":[],"name":"Esc","pages":[1],"next_id":3,"vectors":[{"vertices":[{"x":0.0,"y":0.0}],"segments":[],"regions":[]}],"nodes":{
         "1":{"id":1,"name":"Page","type":"page","width":0.0,"height":0.0,"children":[2]},
         "2":{"id":2,"name":"V","type":"vector","vector\u0052ef":0,"parent":1,"width":10.0,"height":10.0}
     }}"#;
@@ -400,7 +400,7 @@ fn bench_compact_format() {
         assert!(zip_issues.is_empty());
 
         eprintln!(
-            "[{label}] nodes={}\n  document.json: {:.2} MB -> {:.2} MB ({:.2}x)\n  write_json: {:.1} ms -> {:.1} ms ({:.2}x)\n  from_json:  {:.1} ms -> {:.1} ms ({:.2}x)\n  .figcraft zip: {:.2} MB (save {:.1} ms, load {:.1} ms)",
+            "[{label}] nodes={}\n  document.json: {:.2} MB -> {:.2} MB ({:.2}x)\n  write_json: {:.1} ms -> {:.1} ms ({:.2}x)\n  from_json:  {:.1} ms -> {:.1} ms ({:.2}x)\n  .neoxe zip: {:.2} MB (save {:.1} ms, load {:.1} ms)",
             doc.node_count(),
             legacy_json.len() as f64 / 1_048_576.0,
             compact_json.len() as f64 / 1_048_576.0,
@@ -512,9 +512,9 @@ fn stored_compact_version_normalizes_to_legacy_when_active_doc_is_legacy() {
 
     #[cfg(not(target_arch = "wasm32"))]
     {
-        let dir = std::env::temp_dir().join(format!("figcraft-compact-stream-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-compact-stream-{}", std::process::id()));
         let _ = std::fs::create_dir_all(&dir);
-        let path = dir.join("legacy-with-stored.figcraft");
+        let path = dir.join("legacy-with-stored.neoxe");
         save_file_with_history(&plain, &path, None, &loaded.versions, &[branch], &[], || Ok(())).unwrap();
         let file_bytes = std::fs::read(&path).unwrap();
         let mut fz = zip::ZipArchive::new(std::io::Cursor::new(&file_bytes)).unwrap();
@@ -524,7 +524,7 @@ fn stored_compact_version_normalizes_to_legacy_when_active_doc_is_legacy() {
             assert!(!compact::json_uses_compact(&raw), "streaming save: {member} must be normalized to legacy");
         }
         // And when the active doc IS compact, streaming save writes compact `document.json`.
-        let compact_path = dir.join("compact-stream.figcraft");
+        let compact_path = dir.join("compact-stream.neoxe");
         save_file_with_history(&rich, &compact_path, None, &[], &[], &[], || Ok(())).unwrap();
         let mut cz = zip::ZipArchive::new(std::fs::File::open(&compact_path).unwrap()).unwrap();
         let mut doc_raw = Vec::new();

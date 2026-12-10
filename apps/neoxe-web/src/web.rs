@@ -12,7 +12,7 @@ const STOPPED_ID: &str = "neoxe_stopped";
 /// The local storage key your name is kept under ([`crate::kept`]).
 const NAME_KEY: &str = "neoxe.userName";
 /// The local storage key the recovery copies are kept under ([`crate::recovery`]): a JSON list of
-/// base64 `.figcraft` files.
+/// base64 `.neoxe` files.
 const RECOVERY_KEY: &str = "neoxe.recovery";
 
 thread_local! {

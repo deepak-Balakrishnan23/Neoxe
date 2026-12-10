@@ -617,9 +617,9 @@ fn the_save_shortcut_saves_from_a_field_with_what_was_typed() {
     // Shift+Cmd/Ctrl+S does the same through Save as.
     let cmd = if cfg!(target_os = "macos") { Modifiers::COMMAND } else { Modifiers::COMMAND.plus(Modifiers::CTRL) };
     let (mut u, a, _) = setup();
-    let dir = std::env::temp_dir().join(format!("figcraft-save-from-field-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-save-from-field-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (path, copy) = (dir.join("doc.figcraft"), dir.join("copy.figcraft"));
+    let (path, copy) = (dir.join("doc.neoxe"), dir.join("copy.neoxe"));
     u.app.session.execute("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
     let asked = std::rc::Rc::new(std::cell::Cell::new(0));
     u.app.services = Box::new(SaveAsPicker { path: Some(copy.clone()), asked: asked.clone() });
@@ -1212,9 +1212,9 @@ fn a_deferred_field_save_keeps_its_document_when_the_next_input_switches_tabs() 
         [(false, false, false), (true, false, false), (false, true, false), (true, true, false), (false, true, true), (true, true, true)]
     {
         let (mut u, a, _) = setup();
-        let dir = std::env::temp_dir().join(format!("figcraft-deferred-field-tab-{}-{save_as}-{same_batch}-{discard}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("neoxe-deferred-field-tab-{}-{save_as}-{same_batch}-{discard}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let (path, copy, other) = (dir.join("a.figcraft"), dir.join("copy.figcraft"), dir.join("b.figcraft"));
+        let (path, copy, other) = (dir.join("a.neoxe"), dir.join("copy.neoxe"), dir.join("b.neoxe"));
         u.app.session.execute("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
         let owner = u.app.session.ds().unwrap().uid;
         u.app.session.execute("file.new", &json!({"name": "Deferred B"})).unwrap();
@@ -1306,9 +1306,9 @@ fn a_deferred_field_save_does_not_retarget_a_closed_moved_or_foreign_owner() {
         for save_as in [false, true] {
             let (mut u, a, _) = setup();
             u.ctx.set_embed_viewports(false);
-            let dir = std::env::temp_dir().join(format!("figcraft-deferred-field-invalid-{}-{change}-{save_as}", std::process::id()));
+            let dir = std::env::temp_dir().join(format!("neoxe-deferred-field-invalid-{}-{change}-{save_as}", std::process::id()));
             std::fs::create_dir_all(&dir).unwrap();
-            let (path, other, copy) = (dir.join("a.figcraft"), dir.join("b.figcraft"), dir.join("copy.figcraft"));
+            let (path, other, copy) = (dir.join("a.neoxe"), dir.join("b.neoxe"), dir.join("copy.neoxe"));
             u.app.session.execute("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
             let owner = u.app.session.ds().unwrap().uid;
             u.app.session.execute("file.new", &json!({"name": "Deferred B"})).unwrap();
@@ -1416,9 +1416,9 @@ fn save_events(save_as: bool) -> (Vec<Event>, Modifiers) {
 /// though both panels use the same widget ID.
 fn prepared_save_cannot_enter_a_replacement(save_as: bool, discard: bool) {
     let (mut u, a, _) = setup();
-    let dir = std::env::temp_dir().join(format!("figcraft-field-save-owner-{}-{save_as}-{discard}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-field-save-owner-{}-{save_as}-{discard}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let (path, other, copy) = (dir.join("a.figcraft"), dir.join("b.figcraft"), dir.join("copy.figcraft"));
+    let (path, other, copy) = (dir.join("a.neoxe"), dir.join("b.neoxe"), dir.join("copy.neoxe"));
     u.app.session.execute("file.saveAs", &json!({"path": path.to_string_lossy()})).unwrap();
     let owner = u.app.session.ds().unwrap().uid;
     let owner_bytes = std::fs::read(&path).unwrap();

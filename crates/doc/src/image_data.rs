@@ -5,7 +5,7 @@ use std::io::Write;
 use std::path::Path;
 use std::sync::Arc;
 
-/// On-demand backing store for encoded image bytes (such as a seekable `.figcraft` ZIP archive
+/// On-demand backing store for encoded image bytes (such as a seekable `.neoxe` ZIP archive
 /// with a bounded encoded-byte LRU cache).
 pub trait ImageLoader: Send + Sync + std::fmt::Debug {
     /// Stable per-store identity used for O(1) equality checks between lazy handles from the

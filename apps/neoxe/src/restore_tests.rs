@@ -16,7 +16,7 @@ use crate::recovery::{Recovery, recover, wait_for_ended_runs};
 use crate::services::{Desktop, Start, mark_restoring, start_session};
 
 fn root(name: &str) -> PathBuf {
-    let r = std::env::temp_dir().join(format!("figcraft-session-{name}-{}", std::process::id()));
+    let r = std::env::temp_dir().join(format!("neoxe-session-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&r);
     std::fs::create_dir_all(&r).unwrap();
     r
@@ -29,7 +29,7 @@ fn left_open(dir: &Path, names: &[&str]) -> Vec<String> {
     let mut s = Session::empty();
     let mut paths = Vec::new();
     for n in names {
-        let path = dir.join(format!("{n}.figcraft")).to_string_lossy().into_owned();
+        let path = dir.join(format!("{n}.neoxe")).to_string_lossy().into_owned();
         s.execute("file.new", &json!({"name": n})).unwrap();
         s.execute("file.saveAs", &json!({"path": path})).unwrap();
         paths.push(path);
@@ -115,9 +115,9 @@ fn a_run_that_never_got_through_restoring_is_not_tried_again() {
 
 #[test]
 fn start_on_home_and_fresh_start_without_restoring() {
-    let given: Vec<String> = ["--fresh", "a.figcraft"].iter().map(|a| a.to_string()).collect();
+    let given: Vec<String> = ["--fresh", "a.neoxe"].iter().map(|a| a.to_string()).collect();
     let args = crate::args::parse(&given);
-    assert!(args.fresh && args.files == ["a.figcraft"] && !crate::args::parse(&given[1..]).fresh);
+    assert!(args.fresh && args.files == ["a.neoxe"] && !crate::args::parse(&given[1..]).fresh);
     let dir = root("off");
     left_open(&dir, &["A"]);
     let mut s = next(&dir);
@@ -175,7 +175,7 @@ fn a_preferences_file_that_is_junk_never_stops_the_app_starting() {
     mark_restoring(&dir, false);
     // Huge: thousands of windows and tabs are cut to the limits; a file too large to be ours
     // isn't read at all.
-    let tabs: Vec<_> = (0..2000).map(|i| json!({"path": format!("{i}.figcraft")})).collect();
+    let tabs: Vec<_> = (0..2000).map(|i| json!({"path": format!("{i}.neoxe")})).collect();
     let windows: Vec<_> = (0..100).map(|_| json!({"tabs": tabs})).collect();
     std::fs::write(&state, json!({"prefs": {"session": {"windows": windows}}}).to_string()).unwrap();
     let p = load().unwrap();

@@ -1,4 +1,4 @@
-//! Branches in `.figcraft` files: round trips, files from before branches, damaged entries.
+//! Branches in `.neoxe` files: round trips, files from before branches, damaged entries.
 
 use std::io::Write;
 use std::sync::Arc;

@@ -175,7 +175,7 @@ fn assert_text_blends_with_the_backdrop(base: bool) {
     neoxe_text::scan_system_fonts();
     let plain = text_in_frame(vec![], base);
     let Some((x, y)) = text_ink(&plain) else {
-        assert!(option_env!("CRAFT_FONTS_REQUIRED").is_none(), "the required craft-fonts build must carry a Latin face that draws text");
+        assert!(option_env!("NEOXE_FONTS_REQUIRED").is_none(), "the required bundled fonts build must carry a Latin face that draws text");
         eprintln!("no font to draw text with; skipping");
         return;
     };

@@ -59,7 +59,7 @@ fn opening_a_fig_at_startup_shows_the_import_report() {
     let mut source = Session::new();
     source.execute("node.create", &json!({"type": "rectangle", "name": "Startup rectangle"})).unwrap();
     let (bytes, _) = neoxe_engine::cmd::file::fig_bytes(source.doc().unwrap()).unwrap();
-    let path = std::env::temp_dir().join(format!("figcraft-startup-import-{}.fig", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-startup-import-{}.fig", std::process::id()));
     std::fs::write(&path, bytes).unwrap();
 
     let mut app = FigApp::new(Session::empty(), Box::new(NoServices));

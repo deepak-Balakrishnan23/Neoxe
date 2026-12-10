@@ -282,18 +282,6 @@ impl FigApp {
                         self.services.open_url(url);
                     }
                 }
-                // Edit in PhotoCraft wrote the image to `path`; when PhotoCraft can't start, the file is shown
-                // in its folder, since a save from any editor updates the layer.
-                "open.photocraft" => {
-                    if let Some(path) = r.data["path"].as_str().map(std::path::Path::new)
-                        && !self.services.open_in_photocraft(path)
-                    {
-                        self.services.reveal_path(path);
-                        self.toast(crate::i18n::tr(
-                            "PhotoCraft couldn't be started, so the image is shown in its folder: save it from any image editor to update the layer.",
-                        ));
-                    }
-                }
                 "layers.collapseAll" => layers::collapse_all(self),
                 "contextMenu" => self.ui.key_menu = true,
                 "selectArea" => self.start_key_box(),
@@ -375,11 +363,6 @@ impl FigApp {
     /// recovery deadlines. It never reads UI input, so it must not scan events, run shortcuts or
     /// lay out anything.
     pub fn background_tick(&mut self, ctx: &egui::Context) {
-        // The agents link follows the launcher's switch and the agent settings without a restart.
-        #[cfg(not(target_arch = "wasm32"))]
-        if let Some(agents) = self.agents.as_mut() {
-            agents.sync(&self.session.prefs.agents, &self.session.prefs.agent_servers, &craft_ui::runtime::windows::WindowHost::of(ctx));
-        }
         crate::control::background(self, ctx);
         self.restore.main_was = self.session.ds().ok().map(|d| d.uid);
         // What happened in a live session (the network woke us for it).

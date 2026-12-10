@@ -308,7 +308,7 @@ impl egui::DroppedFile for DroppedBytes {
 /// Hover `names` over the canvas (one frame: what it shows), then drop them there with `bytes`.
 fn drop_on_canvas(u: &mut crate::layers_drag_tests::Ui, names: &[&str], bytes: &[u8]) -> Vec<egui::Shape> {
     let at = u.app.canvas.rect.center();
-    let path = |n: &str| std::path::Path::new("figcraft-dev-mode-drop").join(n);
+    let path = |n: &str| std::path::Path::new("neoxe-dev-mode-drop").join(n);
     let hovered = names.iter().map(|n| egui::HoveredFile { path: Some(path(n)), mime: String::new() }).collect();
     let out = u.frame_raw(egui::RawInput { events: vec![egui::Event::PointerMoved(at)], hovered_files: hovered, ..Default::default() });
     let files = names.iter().map(|n| std::sync::Arc::new(DroppedBytes(path(n), bytes.to_vec())) as egui::DroppedFileHandle).collect();
@@ -333,7 +333,7 @@ fn dev_mode_imports_no_dropped_file_into_the_design_and_says_why() {
     }
     assert_eq!(layers(&u), 0, "the design is unchanged");
     // A dropped document still opens as a file of its own.
-    let s = drop_on_canvas(&mut u, &["Other.figcraft"], b"");
+    let s = drop_on_canvas(&mut u, &["Other.neoxe"], b"");
     assert!(crate::live_tests::has_text(&s, "Drop to open"));
     assert_eq!(u.app.ui.pending_opens.iter().map(|p| p.command).collect::<Vec<_>>(), ["file.open"]);
     u.app.ui.pending_opens.clear();
@@ -396,9 +396,9 @@ fn dev_mode_assets_panel_places_and_applies_nothing() {
 
 #[test]
 fn dev_mode_assets_panel_accepts_no_library_updates() {
-    let dir = std::env::temp_dir().join(format!("figcraft-dev-mode-updates-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-dev-mode-updates-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("Library.figcraft");
+    let path = dir.join("Library.neoxe");
     let mut lib = Session::new();
     lib.execute("style.create", &json!({"type": "paint", "name": "Brand", "value": [{"type": "solid", "color": "#0000FF"}]})).unwrap();
     lib.execute("library.publish", &json!({})).unwrap();

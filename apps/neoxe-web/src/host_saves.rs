@@ -152,82 +152,82 @@ mod tests {
 
     #[test]
     fn each_save_gets_an_id_of_its_own() {
-        let mut saves = opened("Poster.figcraft");
-        let first = saves.start("Poster.figcraft", "r1", 0).id;
-        let second = saves.start("Poster.figcraft", "r2", 0).id;
+        let mut saves = opened("Poster.neoxe");
+        let first = saves.start("Poster.neoxe", "r1", 0).id;
+        let second = saves.start("Poster.neoxe", "r2", 0).id;
         assert_ne!(first, second);
-        saves.opened("Other.figcraft");
-        let third = saves.start("Other.figcraft", "r3", 0).id;
+        saves.opened("Other.neoxe");
+        let third = saves.start("Other.neoxe", "r3", 0).id;
         assert!(third != first && third != second, "opening a file doesn't start the ids over");
     }
 
     #[test]
     fn a_confirmed_save_hands_back_what_was_saved() {
-        let mut saves = opened("Poster.figcraft");
-        let started = saves.start("Poster.figcraft", "r1", 5);
+        let mut saves = opened("Poster.neoxe");
+        let started = saves.start("Poster.neoxe", "r1", 5);
         assert!(!started.save_as, "a Save of the host's own file");
         let save = saves.saved(&started.id).expect("the waiting save");
-        assert_eq!((save.file, save.name.as_str(), save.started_at_ms), ("r1", "Poster.figcraft", 5));
+        assert_eq!((save.file, save.name.as_str(), save.started_at_ms), ("r1", "Poster.neoxe", 5));
         assert!(saves.wait_ms(5).is_none(), "nothing waits any more");
         assert!(saves.saved(&started.id).is_none(), "a repeated answer changes nothing");
     }
 
     #[test]
     fn a_save_as_becomes_the_document_s_file_only_once_confirmed() {
-        let mut saves = opened("Poster.figcraft");
-        let started = saves.start("Poster 2.figcraft", "r1", 0);
+        let mut saves = opened("Poster.neoxe");
+        let started = saves.start("Poster 2.neoxe", "r1", 0);
         assert!(started.save_as);
-        assert_eq!(saves.host_file(), Some("Poster.figcraft"), "not before the host stored it");
+        assert_eq!(saves.host_file(), Some("Poster.neoxe"), "not before the host stored it");
         saves.saved(&started.id);
-        assert_eq!(saves.host_file(), Some("Poster 2.figcraft"));
-        assert!(!saves.start("Poster 2.figcraft", "r2", 0).save_as, "the next Save is of that file");
+        assert_eq!(saves.host_file(), Some("Poster 2.neoxe"));
+        assert!(!saves.start("Poster 2.neoxe", "r2", 0).save_as, "the next Save is of that file");
     }
 
     #[test]
     fn a_failed_save_as_leaves_the_document_s_file_so_a_retry_is_still_a_save_as() {
-        let mut saves = opened("Poster.figcraft");
-        let started = saves.start("Poster 2.figcraft", "r1", 0);
+        let mut saves = opened("Poster.neoxe");
+        let started = saves.start("Poster 2.neoxe", "r1", 0);
         let save = saves.failed(&started.id).expect("the waiting save");
         assert_eq!(save.file, "r1");
-        assert_eq!(saves.host_file(), Some("Poster.figcraft"));
-        assert!(saves.start("Poster 2.figcraft", "r1", 0).save_as);
+        assert_eq!(saves.host_file(), Some("Poster.neoxe"));
+        assert!(saves.start("Poster 2.neoxe", "r1", 0).save_as);
     }
 
     #[test]
     fn answers_for_other_ids_change_nothing() {
-        let mut saves = opened("Poster.figcraft");
-        let started = saves.start("Poster 2.figcraft", "r1", 0);
+        let mut saves = opened("Poster.neoxe");
+        let started = saves.start("Poster 2.neoxe", "r1", 0);
         for id in ["", "save-0", "save-99", "Save-1 ", "nonsense"] {
             assert!(saves.saved(id).is_none(), "{id:?}");
             assert!(saves.failed(id).is_none(), "{id:?}");
         }
-        assert_eq!(saves.host_file(), Some("Poster.figcraft"));
+        assert_eq!(saves.host_file(), Some("Poster.neoxe"));
         assert!(saves.saved(&started.id).is_some(), "the real answer still counts");
     }
 
     #[test]
     fn a_newer_save_replaces_the_one_waiting() {
-        let mut saves = opened("Poster.figcraft");
-        let older = saves.start("Poster 2.figcraft", "r1", 0);
-        let newer = saves.start("Poster.figcraft", "r2", 10);
+        let mut saves = opened("Poster.neoxe");
+        let older = saves.start("Poster 2.neoxe", "r1", 0);
+        let newer = saves.start("Poster.neoxe", "r2", 10);
         assert!(saves.saved(&older.id).is_none(), "a late answer for the older save is ignored");
         assert!(saves.failed(&older.id).is_none());
-        assert_eq!(saves.host_file(), Some("Poster.figcraft"), "the older Save As never became the file");
+        assert_eq!(saves.host_file(), Some("Poster.neoxe"), "the older Save As never became the file");
         assert_eq!(saves.saved(&newer.id).map(|s| s.file), Some("r2"));
     }
 
     #[test]
     fn a_save_left_unanswered_times_out() {
         let mut saves = Saves::new(1_000);
-        saves.opened("Poster.figcraft");
-        let started = saves.start("Poster 2.figcraft", "r1", 100);
+        saves.opened("Poster.neoxe");
+        let started = saves.start("Poster 2.neoxe", "r1", 100);
         assert!(saves.expire(100).is_none());
         assert!(saves.expire(1_099).is_none(), "still inside the timeout");
         let remaining = saves.wait_ms(600).expect("a save waits");
         assert!(remaining > 0 && remaining < saves.timeout_ms(), "{remaining}");
         let save = saves.expire(1_100).expect("timed out");
         assert_eq!(save.file, "r1");
-        assert_eq!(saves.host_file(), Some("Poster.figcraft"), "a timed-out Save As isn't the file");
+        assert_eq!(saves.host_file(), Some("Poster.neoxe"), "a timed-out Save As isn't the file");
         assert!(saves.saved(&started.id).is_none(), "an answer after the timeout is ignored");
         assert!(saves.expire(5_000).is_none() && saves.wait_ms(5_000).is_none());
     }
@@ -235,28 +235,28 @@ mod tests {
     #[test]
     fn a_clock_that_goes_back_does_not_end_the_wait_early() {
         let mut saves = Saves::new(1_000);
-        saves.start("Untitled.figcraft", "r1", 500);
+        saves.start("Untitled.neoxe", "r1", 500);
         assert!(saves.expire(0).is_none());
         assert!(saves.wait_ms(0).is_some_and(|w| w >= saves.timeout_ms()));
     }
 
     #[test]
     fn opening_a_file_forgets_the_save_still_waiting() {
-        let mut saves = opened("Poster.figcraft");
-        let started = saves.start("Poster 2.figcraft", "r1", 0);
-        let dropped = saves.opened("Other.figcraft").expect("the save that waited");
+        let mut saves = opened("Poster.neoxe");
+        let started = saves.start("Poster 2.neoxe", "r1", 0);
+        let dropped = saves.opened("Other.neoxe").expect("the save that waited");
         assert_eq!(dropped.file, "r1");
         assert!(saves.saved(&started.id).is_none(), "its late answer is ignored");
-        assert_eq!(saves.host_file(), Some("Other.figcraft"), "and can't rename the file opened since");
+        assert_eq!(saves.host_file(), Some("Other.neoxe"), "and can't rename the file opened since");
         assert!(saves.expire(u64::MAX).is_none());
     }
 
     #[test]
     fn without_confirmation_a_save_as_is_the_document_s_file_once_posted() {
         let mut saves = Saves::default();
-        assert!(saves.save_as("Untitled.figcraft"), "the host never sent a file");
-        saves.adopt("Untitled.figcraft");
-        assert!(!saves.save_as("Untitled.figcraft"));
+        assert!(saves.save_as("Untitled.neoxe"), "the host never sent a file");
+        saves.adopt("Untitled.neoxe");
+        assert!(!saves.save_as("Untitled.neoxe"));
         assert!(!saves.save_as("Untitled.png"), "an export is never the document's file");
     }
 }

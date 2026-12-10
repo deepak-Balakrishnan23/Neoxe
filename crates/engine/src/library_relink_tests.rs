@@ -100,12 +100,12 @@ fn shown_text(doc: &Document, id: NodeId) -> String {
 
 /// Publish the kit (with `publish`'s params) and save it in a folder of its own; its path.
 fn published_kit(folder: &str, publish: Value) -> String {
-    let dir = std::env::temp_dir().join(format!("figcraft-relink-{folder}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-relink-{folder}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let mut lib = Session::new();
     open(&mut lib, &kit(), "kit.json");
     ex(&mut lib, "library.publish", publish);
-    let path = dir.join("kit.figcraft").to_string_lossy().into_owned();
+    let path = dir.join("kit.neoxe").to_string_lossy().into_owned();
     ex(&mut lib, "file.saveAs", json!({"path": path}));
     path
 }

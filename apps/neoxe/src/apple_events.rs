@@ -1,12 +1,11 @@
 //! macOS open-documents and quit Apple events (#289).
 //!
-//! Finder double-clicks, Open With, drops on the Dock icon and `open -a NeoXe file.figcraft`
+//! Finder double-clicks, Open With, drops on the Dock icon and `open -a NeoXe file.neoxe`
 //! don't pass paths on the command line: LaunchServices sends the running (or just-launched) app a
 //! `kAEOpenDocuments` ('odoc') Apple event. winit 0.30 doesn't handle it and owns the
 //! `NSApplicationDelegate`, so AppKit answered "NeoXe cannot open files in the NeoXe Document
 //! format". Handling it ourselves needs Objective-C class declarations, i.e. `unsafe`, which this
-//! workspace forbids. The `fmv-macos-events` crate (also used by GridCraft, EffectCraft and
-//! PhotoCraft) wraps exactly that, an `NSAppleEventManager` handler registered before Finder's
+//! workspace forbids. The `fmv-macos-events` crate wraps exactly that, an `NSAppleEventManager` handler registered before Finder's
 //! launch event that leaves winit's delegate alone, behind a safe main-thread API.
 
 use std::path::PathBuf;

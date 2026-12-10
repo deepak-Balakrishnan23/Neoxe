@@ -135,7 +135,7 @@ fn export_file_names_take_the_suffix_and_slashes_make_folders() {
         assert_eq!(names.get(i).map(String::as_str), Some(*want), "{why}");
     }
     // Into a folder: the slash makes a subfolder.
-    let dir = std::env::temp_dir().join(format!("figcraft-export-names-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-export-names-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     ex(&mut s, "file.exportLayers", json!({"ids": [close], "dir": dir.to_string_lossy()}));

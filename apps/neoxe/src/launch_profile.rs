@@ -1,6 +1,6 @@
 //! Nightly-v1 profile bootstrap backed by `craft-nightly`. Selected before logging, updates,
 //! fonts or saved state. Direct launches of a nightly build self-isolate into
-//! `craft_nightly::canonical_profile_root("figcraft")`; explicit `--launch-profile nightly-v1
+//! `craft_nightly::canonical_profile_root("neoxe")`; explicit `--launch-profile nightly-v1
 //! --profile-root <dir>` overrides it. Stable launches retain their original arguments and
 //! directory policy.
 
@@ -45,17 +45,17 @@ mod tests {
     }
 
     fn absolute() -> &'static str {
-        if cfg!(windows) { r"C:\NightlyData\profiles\figcraft" } else { "/nightly-data/profiles/neoxe" }
+        if cfg!(windows) { r"C:\NightlyData\profiles\neoxe" } else { "/nightly-data/profiles/neoxe" }
     }
 
     #[test]
     fn direct_nightly_launch_self_isolates_to_canonical_profile_root_and_preserves_args() {
         let spec = profile_root::spec_with(|_| None);
         let expected = canonical_profile_root(profile_root::APP_ID).unwrap();
-        let launch = parse_startup(BuildFlavor::NightlyV1, &spec, args(&["a.figcraft", "b.figcraft"]), &StartupOptions::new()).unwrap();
+        let launch = parse_startup(BuildFlavor::NightlyV1, &spec, args(&["a.neoxe", "b.neoxe"]), &StartupOptions::new()).unwrap();
         assert_eq!(launch.profile, Profile::NightlyV1(expected));
         assert!(launch.profile.is_nightly());
-        assert_eq!(launch.passthrough_args, args(&["a.figcraft", "b.figcraft"]));
+        assert_eq!(launch.passthrough_args, args(&["a.neoxe", "b.neoxe"]));
         assert!(!launch.is_version_query());
     }
 
@@ -63,16 +63,16 @@ mod tests {
     fn explicit_nightly_flags_override_canonical_root_and_preserve_file_names() {
         let spec = profile_root::spec_with(|_| None);
         let argv =
-            args(&["--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", absolute(), "--", "--profile-root", "image with spaces.figcraft"]);
+            args(&["--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", absolute(), "--", "--profile-root", "image with spaces.neoxe"]);
         let launch = parse_startup(BuildFlavor::NightlyV1, &spec, argv, &StartupOptions::new()).unwrap();
         assert_eq!(launch.profile, Profile::NightlyV1(PathBuf::from(absolute())));
-        assert_eq!(launch.passthrough_args, args(&["--profile-root", "image with spaces.figcraft"]));
+        assert_eq!(launch.passthrough_args, args(&["--profile-root", "image with spaces.neoxe"]));
     }
 
     #[test]
     fn stable_build_keeps_arguments_and_refuses_nightly_flags() {
         let spec = profile_root::spec_with(|_| None);
-        for argv in [args(&[]), args(&["--control", "8765", "a.figcraft"]), args(&["--", "--launch-profile", "file.figcraft"])] {
+        for argv in [args(&[]), args(&["--control", "8765", "a.neoxe"]), args(&["--", "--launch-profile", "file.neoxe"])] {
             let launch = parse_startup(BuildFlavor::Stable, &spec, argv.clone(), &StartupOptions::new()).unwrap();
             assert_eq!(launch.profile, Profile::Stable);
             assert_eq!(launch.passthrough_args, argv);
@@ -91,7 +91,7 @@ mod tests {
             args(&["--launch-profile", NIGHTLY_V1_CONTRACT, "--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", absolute(), "--"]),
             args(&["--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", absolute(), "--profile-root", absolute(), "--"]),
             args(&["--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", "", "--"]),
-            args(&["a.figcraft", "--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", absolute()]),
+            args(&["a.neoxe", "--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", absolute()]),
         ] {
             assert!(parse_startup(BuildFlavor::NightlyV1, &spec, argv, &StartupOptions::new()).is_err());
         }
@@ -111,7 +111,7 @@ mod tests {
             let launch = parse_startup(BuildFlavor::NightlyV1, &spec, argv.clone(), &StartupOptions::new()).unwrap();
             assert!(launch.is_version_query(), "{argv:?}");
         }
-        for argv in [args(&[]), args(&["--", "--version"]), args(&["a.figcraft"])] {
+        for argv in [args(&[]), args(&["--", "--version"]), args(&["a.neoxe"])] {
             let launch = parse_startup(BuildFlavor::NightlyV1, &spec, argv.clone(), &StartupOptions::new()).unwrap();
             assert!(!launch.is_version_query(), "{argv:?}");
         }
@@ -120,7 +120,7 @@ mod tests {
     #[test]
     fn ordinary_file_arguments_do_not_turn_a_launcher_invocation_into_a_version_query() {
         let spec = profile_root::spec_with(|_| None);
-        for tail in [&["--version", "drawing.figcraft"][..], &["--", "drawing.figcraft", "notes.figcraft"][..], &["--version", "--"][..]] {
+        for tail in [&["--version", "drawing.neoxe"][..], &["--", "drawing.neoxe", "notes.neoxe"][..], &["--version", "--"][..]] {
             let mut argv = args(&["--launch-profile", NIGHTLY_V1_CONTRACT, "--profile-root", absolute()]);
             argv.extend(args(tail));
             let parsed = parse_startup(BuildFlavor::NightlyV1, &spec, argv, &StartupOptions::new()).unwrap();

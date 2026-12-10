@@ -137,7 +137,7 @@ pub(crate) fn click(u: &mut Ui, at: Pos2) {
 
 fn bundle() -> Vec<u8> {
     let wasm =
-        wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "figcraft_run") (param i32) (result i32) i32.const 0))"#).unwrap();
+        wat::parse_str(r#"(module (memory (export "memory") 1) (func (export "neoxe_run") (param i32) (result i32) i32.const 0))"#).unwrap();
     let manifest = json!({"id": ID, "name": "Grid maker", "version": "1.0.0", "main": "g.wasm", "permissions": {"access": "write", "commands": ["shape.rectangle"]}});
     Bundle { manifest: manifest.to_string(), wasm, assets: Vec::new() }.encode()
 }

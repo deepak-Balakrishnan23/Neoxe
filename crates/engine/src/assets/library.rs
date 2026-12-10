@@ -1041,7 +1041,7 @@ fn localize(n: &mut Node, src: &Document, map: &BTreeMap<NodeId, NodeId>, styles
         n.bound = std::mem::take(&mut n.bound).into_iter().filter_map(|(f, v)| vars.variables.get(&v).map(|l| (f, l.clone()))).collect();
         n.var_modes = std::mem::take(&mut n.var_modes).into_iter().filter_map(|(c, m)| vars.collections.get(&c).map(|l| (l.clone(), m))).collect();
     }
-    n.plugin_data.remove("figcraft.thumbnail");
+    n.plugin_data.remove("neoxe.thumbnail");
     for it in &mut n.interactions {
         // Variable actions stay with the library's file.
         neoxe_doc::proto::retain_deep(&mut it.actions, &mut |a| {

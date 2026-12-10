@@ -71,11 +71,11 @@ pub fn start(remote: Remote, gate: Gate) -> std::io::Result<Endpoint> {
     // The MCP server is not `Send` (its backend is a trait object), so it lives on one thread and
     // the connections hand it messages.
     let (jobs, inbox) = channel::<Job>();
-    std::thread::Builder::new().name("figcraft-agent-mcp".into()).spawn(move || serve_jobs(remote, gate, inbox))?;
+    std::thread::Builder::new().name("neoxe-agent-mcp".into()).spawn(move || serve_jobs(remote, gate, inbox))?;
 
     let accept_stop = stop.clone();
     let accept_token = token.clone();
-    std::thread::Builder::new().name("figcraft-agent-mcp-accept".into()).spawn(move || {
+    std::thread::Builder::new().name("neoxe-agent-mcp-accept".into()).spawn(move || {
         for stream in listener.incoming() {
             if accept_stop.load(Ordering::Relaxed) {
                 break;
@@ -83,7 +83,7 @@ pub fn start(remote: Remote, gate: Gate) -> std::io::Result<Endpoint> {
             let Ok(stream) = stream else { continue };
             let jobs = jobs.clone();
             let token = accept_token.clone();
-            let _ = std::thread::Builder::new().name("figcraft-agent-mcp-conn".into()).spawn(move || connection(stream, &token, &jobs));
+            let _ = std::thread::Builder::new().name("neoxe-agent-mcp-conn".into()).spawn(move || connection(stream, &token, &jobs));
         }
     })?;
     Ok(Endpoint { url: format!("http://127.0.0.1:{port}/mcp"), token, stop, port })

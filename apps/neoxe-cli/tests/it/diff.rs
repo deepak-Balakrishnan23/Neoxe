@@ -33,7 +33,7 @@ fn same_files_pass_and_a_lost_interaction_fails_with_both_counts() {
     let d = std::env::temp_dir().join(format!("neoxe-cli-test-{}-diff", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     let mut doc = prototype();
-    let (a, b) = (d.join("a.figcraft"), d.join("b.figcraft"));
+    let (a, b) = (d.join("a.neoxe"), d.join("b.neoxe"));
     std::fs::write(&a, neoxe_format::save_bytes(&doc, None).unwrap()).unwrap();
     std::fs::write(&b, neoxe_format::save_bytes(&doc, None).unwrap()).unwrap();
     let same = bin().arg("diff").arg(&a).arg(&b).output().unwrap();

@@ -1,6 +1,6 @@
 {
   "schema": "craft-nightly-release-policy/v3",
-  "repository": "storytold/figcraft",
+  "repository": "deepak-Balakrishnan23/Neoxe",
   "repository_id": 1412112308,
   "producer_workflow_id": 429731005,
   "producer_workflow_path": ".github/workflows/nightly.yml",
@@ -20,7 +20,7 @@
   "candidate_policy": {
     "schema": "craft-nightly-candidate-policy/v3",
     "epoch": "neoxe-nightly-20261124-initial",
-    "repository": "storytold/figcraft",
+    "repository": "deepak-Balakrishnan23/Neoxe",
     "branch": "main",
     "required_workflows": [
       {

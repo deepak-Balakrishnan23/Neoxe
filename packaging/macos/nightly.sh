@@ -6,7 +6,7 @@
 # Usage: packaging/macos/nightly.sh --arch aarch64
 #
 # Required env (nightly-common.sh): NEOXE_BUILD_CHANNEL=nightly-v1, NEOXE_VERSION,
-# NEOXE_BUILD_SHA, NEOXE_BUILD_DATE, absolute CARGO_TARGET_DIR and DIST; CRAFT_FONTS_DIR optional.
+# NEOXE_BUILD_SHA, NEOXE_BUILD_DATE, absolute CARGO_TARGET_DIR and DIST; NEOXE_FONTS_DIR optional.
 #
 # Not publishable by itself: the trusted step (nightly-sign.sh) signs, notarizes and staples it. No CLI,
 # DMG, document or URL types, and no stable package.sh. The bundle is not run here; the version query

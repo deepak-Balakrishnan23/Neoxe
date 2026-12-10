@@ -995,7 +995,7 @@ fn legacy_image_shapes_stretch_over_their_fills_like_penpot() {
 }
 
 #[test]
-fn page_guides_reloaded_from_a_figcraft_file_are_exported() {
+fn page_guides_reloaded_from_a_neoxe_file_are_exported() {
     let mut doc = Document::new("Reloaded");
     let p = page(&doc);
     doc.node_mut(p).unwrap().guides = vec![neoxe_doc::Guide { vertical: false, offset: 410.0 }];

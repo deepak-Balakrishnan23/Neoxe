@@ -24,7 +24,7 @@ fn tiff_images_import_and_open() {
     // SVG viewers don't show TIFF: the export embeds it as PNG.
     let svg = String::from_utf8(crate::cmd::file::export_bytes(s.doc().unwrap(), &[id], neoxe_doc::ExportFormat::Svg, 1.0).unwrap()).unwrap();
     assert!(svg.contains("data:image/png;base64,"), "{svg}");
-    let path = std::env::temp_dir().join(format!("figcraft-tiff-{}.tiff", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-tiff-{}.tiff", std::process::id()));
     std::fs::write(&path, &bytes).unwrap();
     s.execute("file.open", &json!({"path": path.to_string_lossy()})).unwrap();
     assert_eq!(s.doc().unwrap().images.len(), 1);

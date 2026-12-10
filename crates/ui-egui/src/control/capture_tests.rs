@@ -96,7 +96,7 @@ fn a_cancelled_capture_never_replies_or_writes() {
 
 /// A unique directory for a commit test; the caller removes it.
 fn commit_dir(tag: &str) -> std::path::PathBuf {
-    let dir = std::env::temp_dir().join(format!("figcraft-capture-commit-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-capture-commit-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).expect("temp dir");
     dir

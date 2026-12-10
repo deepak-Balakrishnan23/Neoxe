@@ -50,7 +50,7 @@ verify_dmg_app() (
       retry xcrun stapler validate "$app"
       retry spctl --assess --type execute -vvv "$app"
     fi
-    # The ArtCraft Launcher registers NeoXe for agents only through the CLI beside the app.
+    # The CLI ships beside the app.
     if [[ "${HAS_CLI:-0}" = 1 ]]; then
       local cli="$app/Contents/MacOS/neoxe-cli"
       if [[ -L "$cli" || ! -f "$cli" || ! -x "$cli" ]]; then

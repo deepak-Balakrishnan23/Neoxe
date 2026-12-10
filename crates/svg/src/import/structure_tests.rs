@@ -216,7 +216,7 @@ fn an_image_stretched_into_its_box_stays_stretched() {
 
 #[test]
 fn linked_files_are_never_read() {
-    let dir = std::env::temp_dir().join(format!("figcraft-svg-linked-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-svg-linked-{}", std::process::id()));
     // `create_dir` refuses a directory or link someone else planted at this name.
     std::fs::create_dir(&dir).unwrap();
     let png = dir.join("secret.png");

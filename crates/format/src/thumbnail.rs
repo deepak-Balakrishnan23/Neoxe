@@ -139,7 +139,7 @@ impl image::GenericImageView for WideThumbnailSamples<'_> {
 /// What kind of file `path` is, for its picture and its icon.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FileKind {
-    /// `.neoxe`, or a `.figcraft` from before the rename.
+    /// `.neoxe`, or a `.neoxe` from before the rename.
     NeoXe,
     /// `.fig`
     Fig,
@@ -229,7 +229,7 @@ pub fn archive_preview<R: Read + Seek>(archive: R, fit: u32) -> Preview {
     let native = craft_figcraft_format::read_preview_archive_from(&mut z);
     let picture = native.thumbnail_png.and_then(|png| decode_thumbnail(&png, fit));
     let (page, kind) = if native.has_document {
-        native.document.as_ref().map(figcraft_page).unwrap_or_default()
+        native.document.as_ref().map(neoxe_page).unwrap_or_default()
     } else {
         let meta = z.read("meta.json", MAX_META_BYTES).ok().flatten();
         (meta.as_deref().and_then(fig_page), neoxe_doc::FileKind::Design)
@@ -238,7 +238,7 @@ pub fn archive_preview<R: Read + Seek>(archive: R, fit: u32) -> Preview {
 }
 
 /// The first page's background in a `.neoxe` `document.json`, and the file's kind.
-fn figcraft_page(head: &craft_figcraft_format::PreviewDocument) -> (Option<[f32; 4]>, neoxe_doc::FileKind) {
+fn neoxe_page(head: &craft_figcraft_format::PreviewDocument) -> (Option<[f32; 4]>, neoxe_doc::FileKind) {
     let page = head.pages.first().and_then(|first| head.nodes.get(&first.to_string())).and_then(|n| n.background.as_ref()).and_then(rgba);
     let kind = match head.kind {
         craft_figcraft_format::PreviewKind::Design => neoxe_doc::FileKind::Design,

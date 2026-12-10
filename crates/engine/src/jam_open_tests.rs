@@ -27,7 +27,7 @@ fn jam_file(tag: &str) -> std::path::PathBuf {
         to.start_file(member.name().expect("ZIP member name"), zip::write::SimpleFileOptions::default()).unwrap();
         to.write_all(&bytes).unwrap();
     }
-    let path = std::env::temp_dir().join(format!("figcraft-jam-{tag}-{}.jam", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-jam-{tag}-{}.jam", std::process::id()));
     std::fs::write(&path, to.finish().unwrap().into_inner()).unwrap();
     path
 }

@@ -1,4 +1,4 @@
-//! The Publish to server dialog a hosting page asks for (`figcraft:publish` in the browser build):
+//! The Publish to server dialog a hosting page asks for (`neoxe:publish` in the browser build):
 //! addressed to the page's server, named as asked, and still published only when the user presses
 //! Publish.
 

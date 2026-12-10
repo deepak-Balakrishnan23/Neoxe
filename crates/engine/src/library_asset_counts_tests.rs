@@ -24,7 +24,7 @@ fn user() -> (Session, String, Value) {
     ex(&mut a, "component.create", json!({"ids": [card.0]}));
     ex(&mut a, "library.publish", json!({}));
     let lib: PublishedLibrary = a.doc().unwrap().published.as_deref().unwrap().clone();
-    let path = std::env::temp_dir().join(format!("figcraft-asset-counts-{}-{:?}.figcraft", std::process::id(), std::thread::current().id()));
+    let path = std::env::temp_dir().join(format!("neoxe-asset-counts-{}-{:?}.neoxe", std::process::id(), std::thread::current().id()));
     ex(&mut a, "file.save", json!({"path": path.to_string_lossy()}));
     let mut b = Session::new();
     let id = ex(&mut b, "library.add", json!({"path": path.to_string_lossy()}))["id"].as_str().unwrap().to_string();

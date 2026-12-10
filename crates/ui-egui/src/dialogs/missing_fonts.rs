@@ -273,7 +273,7 @@ fn other_versions(ui: &mut egui::Ui, t: &Tokens, fonts: &[UsedFont]) {
     });
 }
 
-/// Asks the user to turn downloading fonts on (the setting every Craft app shares): `Some(true)`
+/// Asks the user to turn downloading fonts on (a shared setting): `Some(true)`
 /// when they allow it, `Some(false)` for Not now.
 fn consent_prompt(ui: &mut egui::Ui, t: &Tokens) -> Option<bool> {
     ui.add_space(10.0);
@@ -283,7 +283,7 @@ fn consent_prompt(ui: &mut egui::Ui, t: &Tokens) -> Option<bool> {
     ui.add(
         egui::Label::new(
             RichText::new(tr(
-                "Free fonts come from Google Fonts and Noto, through jsDelivr and GitHub. Each file is checked against the font index before it is installed into the font folder the Craft apps share. Nothing is downloaded until you allow it.",
+                "Free fonts come from Google Fonts and Noto, through jsDelivr and GitHub. Each file is checked against the font index before it is installed into the shared font folder. Nothing is downloaded until you allow it.",
             ))
             .color(t.text_secondary)
             .font(regular(11.0)),

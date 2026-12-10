@@ -57,7 +57,7 @@ craft-update = { workspace = true }
 # The in-app agent: HTTP providers and a worker thread, so desktop only (the browser build shows
 # the panel's setup card through the stub in `panels/layers.rs`).
 neoxe-agent = { workspace = true }
-# Agents in the open window (`src/agents.rs`): the control server the ArtCraft Launcher's switch turns
+# Agents (`craft-automation`): the control server
 # on and off, and the Agents page of Preferences (desktop only).
 craft-automation = { workspace = true, features = ["agents", "ui"] }
 craft-control = { workspace = true }

@@ -82,9 +82,9 @@ fn no_arguments_and_unknown_flags_are_usage_errors() {
 
 #[test]
 fn a_flag_given_twice_and_bad_values_are_refused() {
-    usage_error(&["info", "x.figcraft", "--json", "--json"]);
-    usage_error(&["render", "x.figcraft", "-o", "a.png", "--scale", "0"]);
-    usage_error(&["export", "x.figcraft", "-o", "out", "--format", "bmp"]);
+    usage_error(&["info", "x.neoxe", "--json", "--json"]);
+    usage_error(&["render", "x.neoxe", "-o", "a.png", "--scale", "0"]);
+    usage_error(&["export", "x.neoxe", "-o", "out", "--format", "bmp"]);
     usage_error(&["mcp", "--attach", "nope"]);
     usage_error(&["run", "s.json", "--in-place"]);
 }
@@ -101,7 +101,7 @@ fn commands_lists_in_json_and_as_text() {
 
 #[test]
 fn a_failed_command_exits_1_and_a_closed_stdout_is_not_an_error() {
-    let got = invoke(["info", "missing.figcraft"]);
+    let got = invoke(["info", "missing.neoxe"]);
     assert_eq!((got.code, got.out.as_str()), (1, ""));
     assert!(got.err.starts_with("error: "), "{}", got.err);
     struct Closed;
@@ -121,7 +121,7 @@ fn a_failed_command_exits_1_and_a_closed_stdout_is_not_an_error() {
 #[test]
 fn an_output_that_would_replace_an_input_is_refused_without_in_place() {
     let dir = workdir("replace");
-    let a = dir.join("a.figcraft");
+    let a = dir.join("a.neoxe");
     let a = a.to_str().unwrap();
     let first = invoke(["convert", "-", "-"]);
     assert_eq!(first.code, 1, "{}", first.err); // a missing input is a failure, not a usage error
@@ -131,7 +131,7 @@ fn an_output_that_would_replace_an_input_is_refused_without_in_place() {
     let made = invoke(["run", script.to_str().unwrap(), "--out", a]);
     assert_eq!(made.code, 0, "{}", made.err);
     let before = std::fs::read(a).unwrap();
-    let dotted = dir.join(".").join("a.figcraft");
+    let dotted = dir.join(".").join("a.neoxe");
     for args in [
         vec!["convert", a, a],
         vec!["convert", a, dotted.to_str().unwrap()],
@@ -143,7 +143,7 @@ fn an_output_that_would_replace_an_input_is_refused_without_in_place() {
         assert!(message.contains("would replace"), "{args:?}: {message}");
     }
     assert_eq!(std::fs::read(a).unwrap(), before, "a refused command changes nothing");
-    let other = dir.join("b.figcraft");
+    let other = dir.join("b.neoxe");
     let other = other.to_str().unwrap();
     assert!(usage_error(&["convert", a, other, "--in-place"]).contains("--in-place"));
     assert!(usage_error(&["run", script.to_str().unwrap(), "--in", a, "--out", other, "--in-place"]).contains("--in-place"));
@@ -184,7 +184,7 @@ fn the_variables_are_declared_on_their_flags() {
 #[test]
 fn a_file_name_that_is_not_valid_unicode_is_a_usage_error() {
     use std::os::unix::ffi::OsStringExt;
-    let got = invoke([OsString::from("info"), OsString::from_vec(b"caf\xe9.figcraft".to_vec())]);
+    let got = invoke([OsString::from("info"), OsString::from_vec(b"caf\xe9.neoxe".to_vec())]);
     assert_eq!((got.code, got.out.as_str()), (2, ""));
     assert!(got.err.starts_with("error: "), "{}", got.err);
 }
@@ -225,7 +225,7 @@ fn strict_refuses_to_write_what_would_leave_content_out() {
     let frame = r#"{"command": "frame.create", "params": {"x": 0, "y": 0, "width": 10, "height": 10, "name": "F"}}"#;
     // The .fig format has no place for comments, so the writer reports one as left out.
     let comment = r#"{"command": "comment.add", "params": {"x": 5, "y": 5, "text": "Check"}}"#;
-    let (clean, noted, script) = (path("clean.figcraft"), path("noted.figcraft"), path("s.json"));
+    let (clean, noted, script) = (path("clean.neoxe"), path("noted.neoxe"), path("s.json"));
     for (doc, steps) in [(&clean, format!("[{frame}]")), (&noted, format!("[{frame}, {comment}]"))] {
         std::fs::write(&script, steps).unwrap();
         let made = invoke(["run", script.as_str(), "--out", doc.as_str()]);
@@ -272,7 +272,7 @@ fn strict_refuses_to_write_what_would_leave_content_out() {
         r##"[{"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 24, "height": 24, "name": "Dot", "props": {"fill": "#ff0000", "effects": [{"type": "dropShadow"}]}}}]"##,
     )
     .unwrap();
-    let shadowed = path("shadowed.figcraft");
+    let shadowed = path("shadowed.neoxe");
     assert_eq!(invoke(["run", script.as_str(), "--out", shadowed.as_str()]).code, 0);
     let folder = path("drawables");
     let got = invoke(["export", shadowed.as_str(), "-o", folder.as_str(), "--format", "xml", "--strict"]);

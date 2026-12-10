@@ -614,10 +614,10 @@ impl Drop for Fixture {
 /// with the color style "_Draft" left unpublished; the fixture, the file and the library's id.
 #[allow(clippy::disallowed_methods)]
 fn color_library(tag: &str) -> (Fixture, std::path::PathBuf, Value) {
-    let fixture = Fixture(std::env::temp_dir().join(format!("figcraft-selection-colors-{tag}-{}", std::process::id())));
+    let fixture = Fixture(std::env::temp_dir().join(format!("neoxe-selection-colors-{tag}-{}", std::process::id())));
     let _ = std::fs::remove_dir_all(&fixture.0);
     std::fs::create_dir(&fixture.0).unwrap();
-    let path = fixture.0.join("library.figcraft");
+    let path = fixture.0.join("library.neoxe");
     let mut publisher = Session::new();
     run(&mut publisher, "style.create", json!({"type":"paint","name":"Brand","value":"#0000ff"}));
     run(&mut publisher, "style.create", json!({"type":"paint","name":"_Draft","value":"#00ff00"}));
@@ -696,10 +696,10 @@ fn a_library_that_is_not_a_string_is_refused_rather_than_linking_a_local_style()
 #[test]
 #[allow(clippy::disallowed_methods)]
 fn a_row_binds_a_published_library_color_variable_copied_in_in_one_undo_step() {
-    let fixture = Fixture(std::env::temp_dir().join(format!("figcraft-selection-colors-variable-{}", std::process::id())));
+    let fixture = Fixture(std::env::temp_dir().join(format!("neoxe-selection-colors-variable-{}", std::process::id())));
     let _ = std::fs::remove_dir_all(&fixture.0);
     std::fs::create_dir(&fixture.0).unwrap();
-    let path = fixture.0.join("library.figcraft");
+    let path = fixture.0.join("library.neoxe");
     let mut publisher = Session::new();
     run(&mut publisher, "variable.createCollection", json!({"name":"Palette"}));
     run(&mut publisher, "variable.create", json!({"collection":"Palette","name":"Sea","type":"color","value":"#008080"}));

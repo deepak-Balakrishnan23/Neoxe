@@ -26,7 +26,7 @@ fn opened(resize: &str) -> (Session, NodeId, NodeId) {
     // One file per call: tests run in parallel.
     static NEXT: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
     let k = NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
-    let path = std::env::temp_dir().join(format!("figcraft-saved-size-{}-{k}.fig", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-saved-size-{}-{k}.fig", std::process::id()));
     std::fs::write(&path, base64::engine::general_purpose::STANDARD.decode(exported["data"].as_str().unwrap()).unwrap()).unwrap();
     let mut opened = Session::new();
     opened.execute("file.open", &json!({"path": path.to_string_lossy()})).unwrap();

@@ -1469,7 +1469,7 @@ pub fn open_publish(app: &mut FigApp) {
 }
 
 /// Open the Publish to server dialog for the open file addressed to `server`, named `name` (empty:
-/// the file's own name). A hosting page asks for this (`figcraft:publish` in the browser build):
+/// the file's own name). A hosting page asks for this (`neoxe:publish` in the browser build):
 /// the user still reads the dialog and presses Publish.
 pub fn open_publish_to(app: &mut FigApp, server: String, name: &str) {
     let name = Some(name.trim()).filter(|n| !n.is_empty()).map(str::to_string);

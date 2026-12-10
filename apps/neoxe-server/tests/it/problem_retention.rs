@@ -3,7 +3,7 @@ use neoxe_server::store::{FILES, Store};
 
 #[test]
 fn startup_problem_retention() {
-    let root = std::env::temp_dir().join(format!("figcraft-problem-cap-{}", std::process::id()));
+    let root = std::env::temp_dir().join(format!("neoxe-problem-cap-{}", std::process::id()));
     assert!(!root.exists());
     let result = (|| -> Result<(), String> {
         for count in [3u32, 200, 201] {

@@ -102,7 +102,7 @@ fn the_preview_shows_the_values() {
         assert_eq!(pixel(values.clone(), at.0, at.1), want, "{values}: {why}");
     }
     // A PNG on request.
-    let dir = std::env::temp_dir().join(format!("figcraft-playground-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-playground-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("p.png");
     let out = run(&mut s, "component.playground", json!({"id": inst, "path": path.to_string_lossy(), "scale": 1}));

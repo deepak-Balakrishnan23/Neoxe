@@ -120,7 +120,7 @@ impl Windows {
 
 /// Window `id`'s egui viewport.
 pub fn viewport(id: u64) -> ViewportId {
-    if id == 0 { ViewportId::ROOT } else { ViewportId::from_hash_of(("figcraft_window", id)) }
+    if id == 0 { ViewportId::ROOT } else { ViewportId::from_hash_of(("neoxe_window", id)) }
 }
 
 thread_local! {
@@ -525,8 +525,7 @@ pub(crate) enum CloseAnswer {
     Cancel,
 }
 
-/// The unsaved-changes question when a window closes: Don't Save / Cancel / Save, as the other
-/// Craft apps ask it.
+/// The unsaved-changes question when a window closes: Don't Save / Cancel / Save.
 pub(crate) fn confirm_close(app: &mut FigApp, ctx: &Context) {
     if std::mem::take(&mut app.ui.save_on_close) {
         save_then_close(app, ctx);
@@ -558,8 +557,7 @@ pub(crate) fn confirm_close(app: &mut FigApp, ctx: &Context) {
     }
 }
 
-/// The unsaved-changes question about files `names` (Don't Save / Cancel / Save, as the other
-/// Craft apps ask it; Enter answers Save, the dialog's close button Cancel): `None` while it is
+/// The unsaved-changes question about files `names` (Don't Save / Cancel / Save; Enter answers Save, the dialog's close button Cancel): `None` while it is
 /// unanswered.
 fn unsaved_question(ctx: &Context, names: &[String]) -> Option<CloseAnswer> {
     let t = crate::theme::Tokens::get(ctx);

@@ -124,7 +124,7 @@ impl<'a> Menu<'a> {
 /// grows while open doesn't jump to the other side.
 fn side(popup: &Popup<'_>) -> (RectAlign, bool) {
     let ctx = popup.ctx();
-    let key = popup.get_id().with("figcraft-menu-side");
+    let key = popup.get_id().with("neoxe-menu-side");
     if !popup.is_open() || ctx.read_response(popup.get_id()).is_none() {
         ctx.data_mut(|d| d.remove::<RectAlign>(key));
         return (popup.get_best_align(), false);

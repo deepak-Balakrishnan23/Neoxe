@@ -6830,7 +6830,7 @@ mod tests {
     }
 
     #[test]
-    fn penpot_navigation_becomes_a_working_figcraft_interaction() {
+    fn penpot_navigation_becomes_a_working_neoxe_interaction() {
         let (doc, warnings) = import(&archive_with_shapes(&prototype_shapes())).unwrap();
         assert!(doc.validate().is_empty(), "{warnings:?}");
         let button = doc.nodes().find(|n| n.name == "Go").unwrap();
@@ -6918,7 +6918,7 @@ mod tests {
     }
 
     #[test]
-    fn penpot_page_flows_become_figcraft_flows() {
+    fn penpot_page_flows_become_neoxe_flows() {
         let first = "cccccccc-cccc-cccc-cccc-cccccccccccc";
         let shapes = prototype_shapes();
         let page = serde_json::json!({"id":"bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb","name":"Canvas","index":0,

@@ -30,7 +30,7 @@ impl Temp {
     fn new() -> Self {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let stamp = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let path = std::env::temp_dir().join(format!("figcraft-save-as-{}-{stamp}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
+        let path = std::env::temp_dir().join(format!("neoxe-save-as-{}-{stamp}-{}", std::process::id(), NEXT.fetch_add(1, Ordering::Relaxed)));
         std::fs::create_dir(&path).unwrap();
         Self(path)
     }
@@ -76,10 +76,10 @@ fn expected_picker() -> Vec<(String, String, Vec<String>)> {
     picker_named("Prototype")
 }
 
-/// The Save as picker suggesting `name` with the native extension; the legacy `.figcraft` stays
+/// The Save as picker suggesting `name` with the native extension; the legacy `.neoxe` stays
 /// in the filter so a file can still be written under the name an older build opens.
 fn picker_named(name: &str) -> Vec<(String, String, Vec<String>)> {
-    vec![("Save as".into(), format!("{name}.neoxe"), vec!["neoxe".into(), "figcraft".into(), "fig".into()])]
+    vec![("Save as".into(), format!("{name}.neoxe"), vec!["neoxe".into(), "fig".into()])]
 }
 
 #[test]
@@ -118,7 +118,7 @@ fn a_pathless_engine_request_uses_the_same_platform_picker() {
 fn native_paths_and_an_extensionless_default_save_native_files_and_show_the_written_name() {
     let temp = Temp::new();
     for (chosen, written) in
-        [("native", "native.neoxe"), ("saved.neoxe", "saved.neoxe"), ("upper.NEOXE", "upper.NEOXE"), ("legacy.figcraft", "legacy.figcraft")]
+        [("native", "native.neoxe"), ("saved.neoxe", "saved.neoxe"), ("upper.NEOXE", "upper.NEOXE"), ("legacy.neoxe", "legacy.neoxe")]
     {
         let (mut app, picks) = app(Some(temp.path(chosen)));
         app.save_as_dialog();
@@ -304,7 +304,7 @@ fn saving_legacy_fig_paths_keeps_the_success_toast_and_original_source_bytes() {
 #[test]
 fn failed_writes_surface_the_engine_error_and_keep_the_document_dirty() {
     let temp = Temp::new();
-    for extension in ["figcraft", "fig"] {
+    for extension in ["neoxe", "fig"] {
         let path = temp.path(&format!("missing/copy.{extension}"));
         let (mut app, _) = app(Some(path.clone()));
         let before = app.session.doc().unwrap().clone();

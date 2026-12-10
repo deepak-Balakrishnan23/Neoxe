@@ -9,7 +9,7 @@ use crate::Session;
 
 #[test]
 fn damaged_fig_files_fail_cleanly() {
-    let dir = std::env::temp_dir().join(format!("figcraft-fig-test-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-fig-test-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
     let path = dir.join("broken.fig");
     std::fs::write(&path, b"fig-kiwi\x65\0\0\0\xff\xff\xff\x7fjunk").unwrap();
@@ -74,7 +74,7 @@ fn opened_fig_links_instance_layers_by_identity_not_by_name() {
     let _ = label;
 
     let exported = s.execute("file.export", &json!({"format": "fig"})).unwrap();
-    let path = std::env::temp_dir().join(format!("figcraft-slots-{}.fig", std::process::id()));
+    let path = std::env::temp_dir().join(format!("neoxe-slots-{}.fig", std::process::id()));
     std::fs::write(&path, base64::engine::general_purpose::STANDARD.decode(exported["data"].as_str().unwrap()).unwrap()).unwrap();
     let mut opened = Session::new();
     let result = opened.execute("file.open", &json!({"path": path.to_string_lossy()}));

@@ -14,10 +14,10 @@ impl Services for OpenFile {
 
 #[test]
 fn open_dialog_finishes_after_the_async_picker_returns() {
-    let dir = std::env::temp_dir().join(format!("figcraft-async-open-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-async-open-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("opened.figcraft");
+    let path = dir.join("opened.neoxe");
     let doc = neoxe_doc::Document::new("Opened");
     std::fs::write(&path, neoxe_format::save_bytes(&doc, None).unwrap()).unwrap();
 
@@ -47,10 +47,10 @@ impl Services for Picks {
 
 /// Two files, A (the first) in front, and where the picker saves.
 fn two_files(tag: &str) -> (FigApp, PathBuf, PathBuf) {
-    let dir = std::env::temp_dir().join(format!("figcraft-async-{tag}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-async-{tag}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
-    let path = dir.join("a.figcraft");
+    let path = dir.join("a.neoxe");
     let mut app = FigApp::new(Session::empty(), Box::new(Picks(path.clone())));
     for _ in 0..2 {
         app.session.execute("file.new", &serde_json::json!({})).unwrap();
@@ -124,7 +124,7 @@ fn the_browser_reads_files_up_to_512_mib() {
 #[test]
 fn open_dialog_opens_picked_contents_as_a_new_unsaved_document() {
     let bytes = neoxe_format::save_bytes(&neoxe_doc::Document::new("Picked"), None).unwrap();
-    let mut app = FigApp::new(Session::empty(), Box::new(Contents("Picked.figcraft", bytes)));
+    let mut app = FigApp::new(Session::empty(), Box::new(Contents("Picked.neoxe", bytes)));
     app.ui.home = true;
     app.open_dialog();
     assert!(app.session.docs.is_empty(), "opening waits for the picker result");

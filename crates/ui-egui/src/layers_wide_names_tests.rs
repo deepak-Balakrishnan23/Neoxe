@@ -127,7 +127,7 @@ fn a_wide_name_among_many_long_narrow_ones_is_still_measured() {
     let (elided, _, size) = painted(&mut u, "WWWW");
     assert!(!elided, "the wide name reads in full");
     // Wider than the panel leaves a name, so it reads in full only if it was measured, and well
-    // under the cap, with or without craft-fonts.
+    // under the cap, with or without bundled fonts.
     assert!(size.x > 200.0 && size.x < crate::layers::NAME_ROOM - 100.0, "the test's name is {} pt wide", size.x);
 }
 

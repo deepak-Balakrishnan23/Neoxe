@@ -120,7 +120,7 @@ fn full_queue_rejects_before_dispatch_and_ui_queue_stays_bounded() {
 /// timeout branch consumes that reply and leaves the state `Replied`.
 #[test]
 fn a_committed_reply_wins_over_the_transport_timeout() {
-    let dir = std::env::temp_dir().join(format!("figcraft-control-commit-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-control-commit-{}", std::process::id()));
     let path = dir.join("shot.png");
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();

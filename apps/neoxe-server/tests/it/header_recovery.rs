@@ -17,7 +17,7 @@ struct Fixture(PathBuf);
 
 impl Fixture {
     fn new() -> Self {
-        let path = std::env::temp_dir().join(format!("figcraft-header-recovery-{}", neoxe_collab_net::token::file_id().unwrap()));
+        let path = std::env::temp_dir().join(format!("neoxe-header-recovery-{}", neoxe_collab_net::token::file_id().unwrap()));
         fs::create_dir(&path).unwrap();
         Self(path)
     }

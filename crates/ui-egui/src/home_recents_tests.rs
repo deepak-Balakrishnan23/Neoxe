@@ -82,8 +82,8 @@ fn sorting_by_modified_created_and_name_either_way() {
     let files = || {
         vec![
             shown("/a/beta.fig", Some(300), Some(10)),
-            shown("/a/Alpha.figcraft", Some(100), Some(30)),
-            shown("/b/gone.figcraft", None, None),
+            shown("/a/Alpha.neoxe", Some(100), Some(30)),
+            shown("/b/gone.neoxe", None, None),
             shown("/a/charlie.svg", Some(200), None),
         ]
     };
@@ -143,11 +143,11 @@ fn png(w: u32, h: u32) -> Vec<u8> {
     out
 }
 
-/// A folder of recent files: `pic.figcraft` (a picture on a dark page, edited 3 hours ago),
-/// `empty.figcraft` (nothing on a light grey page, edited 2 days ago), `art.fig` (a picture, edited
-/// just now), `icon.svg`, and `gone.figcraft` (missing).
+/// A folder of recent files: `pic.neoxe` (a picture on a dark page, edited 3 hours ago),
+/// `empty.neoxe` (nothing on a light grey page, edited 2 days ago), `art.fig` (a picture, edited
+/// just now), `icon.svg`, and `gone.neoxe` (missing).
 fn files(name: &str) -> (PathBuf, Vec<String>) {
-    let dir = std::env::temp_dir().join(format!("figcraft-home-recents-{name}-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("neoxe-home-recents-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(&dir).unwrap();
     let doc = |rgb: f32| {
@@ -166,11 +166,11 @@ fn files(name: &str) -> (PathBuf, Vec<String>) {
         path.to_string_lossy().into_owned()
     };
     let paths = vec![
-        write("pic.figcraft", neoxe_format::save_bytes(&doc(0.1), Some(&png(64, 32))).unwrap(), 3 * HOUR + 60),
-        write("empty.figcraft", neoxe_format::save_bytes(&doc(0.9), None).unwrap(), 2 * DAY + 60),
+        write("pic.neoxe", neoxe_format::save_bytes(&doc(0.1), Some(&png(64, 32))).unwrap(), 3 * HOUR + 60),
+        write("empty.neoxe", neoxe_format::save_bytes(&doc(0.9), None).unwrap(), 2 * DAY + 60),
         write("art.fig", neoxe_format::fig::export(&doc(0.2), Some(&png(20, 40))).unwrap().0, 0),
         write("icon.svg", b"<svg xmlns='http://www.w3.org/2000/svg'/>".to_vec(), 5 * 60),
-        dir.join("gone.figcraft").to_string_lossy().into_owned(),
+        dir.join("gone.neoxe").to_string_lossy().into_owned(),
     ];
     (dir, paths)
 }
@@ -308,7 +308,7 @@ fn only_cards_in_view_read_their_pictures() {
     // Twelve files: the last rows are below the window.
     let bytes = std::fs::read(&paths[0]).unwrap();
     for i in 0..8 {
-        let p = dir.join(format!("more{i}.figcraft"));
+        let p = dir.join(format!("more{i}.neoxe"));
         std::fs::write(&p, &bytes).unwrap();
         paths.push(p.to_string_lossy().into_owned());
     }
@@ -323,7 +323,7 @@ fn only_cards_in_view_read_their_pictures() {
     let r = recents(&u);
     let pictures: Vec<&str> = r["files"].as_array().unwrap().iter().map(|f| f["picture"].as_str().unwrap()).collect();
     assert_eq!(pictures.len(), 12);
-    // A to Z: art.fig, empty.figcraft, gone.figcraft (missing: nothing to read) on the first row.
+    // A to Z: art.fig, empty.neoxe, gone.neoxe (missing: nothing to read) on the first row.
     assert_eq!(pictures.get(..3), Some(["picture", "page", "none"].as_slice()), "the first row is read: {pictures:?}");
     assert!(pictures.iter().skip(9).all(|p| *p == "none"), "the last row is not: {pictures:?}");
 }

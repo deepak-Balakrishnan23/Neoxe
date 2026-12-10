@@ -63,9 +63,9 @@
       <key>UTTypeTagSpecification</key>
       <dict>
         <key>public.filename-extension</key>
-        <array><string>neoxe</string><string>figcraft</string></array>
+        <array><string>neoxe</string></array>
         <key>public.mime-type</key>
-        <array><string>application/x-neoxe</string><string>application/x-figcraft</string></array>
+        <array><string>application/x-neoxe</string><string>application/x-neoxe</string></array>
       </dict>
     </dict>
   </array>
@@ -101,7 +101,7 @@
       <key>CFBundleTypeRole</key>
       <string>Editor</string>
       <key>CFBundleURLSchemes</key>
-      <array><string>neoxe</string><string>figcraft</string></array>
+      <array><string>neoxe</string></array>
     </dict>
   </array>
 
