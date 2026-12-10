@@ -1,5 +1,8 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import Icon from './Icon';
 import { Fill, GradientStop } from '../../shared/types';
+import { ui } from '../ui';
+import { T } from '../theme';
 
 // ── Color math ─────────────────────────────────────────────────────────────
 
@@ -299,7 +302,7 @@ export default function ColorPicker({ color, opacity, onChange, onClose, anchorR
   }, [onClose]);
 
   const left = Math.min(anchorRect.left, window.innerWidth - 240);
-  const top = Math.min(anchorRect.bottom + 6, window.innerHeight - 360);
+  const top = Math.max(8, Math.min(anchorRect.bottom + 6, window.innerHeight - 400));
 
   const previewBg = mode === 'gradient'
     ? `linear-gradient(90deg, ${stopsToCss(stops)})`
@@ -309,12 +312,12 @@ export default function ColorPicker({ color, opacity, onChange, onClose, anchorR
     <div ref={rootRef} style={{ ...styles.popover, left, top }} onMouseDown={e => e.stopPropagation()} data-colorpicker>
       {/* Top: Solid / Gradient toggle (only the first two Figma fill types) */}
       {allowGradient && (
-        <div style={styles.modeRow}>
-          <button title="Solid" style={styles.modeBtn(mode === 'solid')} onClick={switchToSolid}>
-            <span style={{ ...styles.modeSwatch, background: activeHex }} />
+        <div style={{ ...ui.segGroup, alignSelf: 'flex-start' }}>
+          <button title="Solid" style={modeBtnStyle(mode === 'solid')} onClick={switchToSolid}>
+            <span style={{ ...ui.swatch, background: activeHex }} />
           </button>
-          <button title="Gradient" style={styles.modeBtn(mode === 'gradient')} onClick={switchToGradient}>
-            <span style={{ ...styles.modeSwatch, background: 'linear-gradient(135deg,#fff,#000)' }} />
+          <button title="Gradient" style={modeBtnStyle(mode === 'gradient')} onClick={switchToGradient}>
+            <span style={{ ...ui.swatch, background: 'linear-gradient(135deg,#fff,#000)' }} />
           </button>
         </div>
       )}
@@ -323,7 +326,7 @@ export default function ColorPicker({ color, opacity, onChange, onClose, anchorR
       {mode === 'gradient' && (
         <>
           <select
-            style={styles.gradTypeSelect}
+            style={ui.select}
             value={gradType}
             onChange={e => { const t = e.target.value as typeof gradType; setGradType(t); emitGradient(stops, t); }}
           >
@@ -348,8 +351,8 @@ export default function ColorPicker({ color, opacity, onChange, onClose, anchorR
                   ...styles.stopHandle,
                   left: `${st.offset * 100}%`,
                   background: st.color,
-                  outline: i === selected ? '2px solid #fff' : '1px solid rgba(255,255,255,0.6)',
-                  boxShadow: i === selected ? '0 0 0 1px #6E72F5' : '0 1px 3px rgba(0,0,0,0.5)',
+                  outline: i === selected ? '2px solid var(--text)' : '1px solid var(--border-strong)',
+                  boxShadow: i === selected ? `0 0 0 1px ${T.accent}` : T.shadowFloat,
                 }}
               />
             ))}
@@ -359,16 +362,16 @@ export default function ColorPicker({ color, opacity, onChange, onClose, anchorR
             {stops.map((st, i) => (
               <div key={i} style={{ ...styles.stopRow, ...(i === selected ? styles.stopRowActive : {}) }}
                 onMouseDown={() => selectStop(i)}>
-                <input style={styles.stopOffset} type="number" min={0} max={100}
+                <input style={{ ...ui.input, width: 44, padding: '0 4px' }} type="number" min={0} max={100}
                   value={Math.round(st.offset * 100)}
                   onChange={e => setStopOffset(i, Number(e.target.value))}
                   onKeyDown={e => e.stopPropagation()} />
-                <span style={{ ...styles.stopSwatch, background: st.color }} />
+                <span style={{ ...ui.swatch, background: st.color }} />
                 <span style={styles.stopHex}>{st.color.replace('#', '').toUpperCase()}</span>
                 <span style={styles.stopPct}>{Math.round(st.opacity * 100)}%</span>
-                <button style={styles.stopRemove} title="Remove stop"
+                <button style={{ ...ui.iconBtn, opacity: stops.length <= 2 ? 0.4 : 1 }} className="hover-fill" title="Remove stop"
                   onClick={ev => { ev.stopPropagation(); removeStop(i); }}
-                  disabled={stops.length <= 2}>−</button>
+                  disabled={stops.length <= 2}><Icon name="minus" size={16} /></button>
               </div>
             ))}
           </div>
@@ -376,14 +379,15 @@ export default function ColorPicker({ color, opacity, onChange, onClose, anchorR
       )}
 
       {/* Shared SV / hue / alpha — edits the active colour (solid or selected stop) */}
-      <canvas ref={svRef} width={216} height={150} style={styles.svCanvas} onMouseDown={onSVDown} />
-      <canvas ref={hueRef} width={216} height={14} style={styles.slider} onMouseDown={onHueDown} />
-      <canvas ref={alphaRef} width={216} height={14} style={styles.slider} onMouseDown={onAlphaDown} />
+      <canvas ref={svRef} width={208} height={150} style={styles.svCanvas} onMouseDown={onSVDown} />
+      <canvas ref={hueRef} width={208} height={14} style={styles.slider} onMouseDown={onHueDown} />
+      <canvas ref={alphaRef} width={208} height={14} style={styles.slider} onMouseDown={onAlphaDown} />
 
       <div style={styles.row}>
-        <div style={{ ...styles.swatch, background: previewBg }} />
+        <div style={{ ...ui.field, flex: 1 }}>
+        <span style={ui.fieldLabel}><span style={{ ...ui.swatch, background: previewBg }} /></span>
         <input
-          style={styles.hexInput}
+          style={{ ...ui.fieldInput, textTransform: 'uppercase' }}
           value={hexInput}
           onChange={e => setHexInput(e.target.value)}
           onBlur={e => {
@@ -399,64 +403,46 @@ export default function ColorPicker({ color, opacity, onChange, onClose, anchorR
           maxLength={6}
           spellCheck={false}
         />
+        </div>
+        <div style={{ ...ui.field, width: 56, flexShrink: 0 }}>
         <input
-          style={{ ...styles.hexInput, width: 42 }}
+          style={{ ...ui.fieldInput, padding: '0 0 0 8px' }}
           value={Math.round(alpha * 100)}
           type="number" min={0} max={100}
           onChange={e => { const a = Math.max(0, Math.min(100, Number(e.target.value))) / 100; setAlpha(a); applyColor(hue, sat, val, a); }}
           onKeyDown={e => e.stopPropagation()}
         />
-        <span style={{ color: '#9B9BA6', fontSize: 11 }}>%</span>
+        <span style={{ color: T.textSecondary, paddingRight: 8 }}>%</span>
+        </div>
       </div>
     </div>
   );
 }
 
-const styles: Record<string, React.CSSProperties> & { modeBtn: (a: boolean) => React.CSSProperties } = {
+// Kept outside the styles record — a function value can't satisfy the CSSProperties
+// index signature, so mixing it in breaks the whole record's type.
+const modeBtnStyle = (active: boolean): React.CSSProperties => ({
+  ...ui.segBtn, width: 32, flex: 'none',
+  ...(active ? { background: T.accentSoft } : {}),
+});
+
+// Figma popover: panel bg, r13, elevation-400, 240 wide, 16px body padding, 8px gaps.
+const styles: Record<string, React.CSSProperties> = {
   popover: {
-    position: 'fixed', width: 236,
-    background: '#141417', border: '1px solid rgba(255,255,255,0.12)',
-    borderRadius: 10, padding: 10, boxShadow: '0 8px 32px rgba(0,0,0,0.5)',
+    ...ui.popover, position: 'fixed', width: 240, padding: 16,
     zIndex: 1000, display: 'flex', flexDirection: 'column', gap: 8,
   },
-  modeRow: { display: 'flex', gap: 4 },
-  modeBtn: (active: boolean) => ({
-    width: 34, height: 28, borderRadius: 6, cursor: 'pointer',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    background: active ? 'rgba(110,114,245,0.25)' : 'rgba(255,255,255,0.06)',
-    border: active ? '1px solid #6E72F5' : '1px solid transparent',
-  }),
-  modeSwatch: { width: 16, height: 16, borderRadius: 4, border: '1px solid rgba(255,255,255,0.2)' },
-  gradTypeSelect: {
-    background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)',
-    borderRadius: 6, color: '#ECECEF', fontSize: 12, padding: '5px 7px', outline: 'none', cursor: 'pointer',
-  },
-  gradBar: { position: 'relative', height: 18, borderRadius: 6, cursor: 'copy', border: '1px solid rgba(255,255,255,0.15)' },
+  gradBar: { position: 'relative', height: 16, borderRadius: T.rSm, cursor: 'copy', boxShadow: `inset 0 0 0 1px ${T.borderStrong}` },
   stopHandle: {
     position: 'absolute', top: '50%', width: 12, height: 12, borderRadius: '50%',
     transform: 'translate(-50%, -50%)', cursor: 'grab',
   },
-  stopList: { display: 'flex', flexDirection: 'column', gap: 2, maxHeight: 96, overflowY: 'auto' },
-  stopRow: { display: 'flex', alignItems: 'center', gap: 6, padding: '3px 4px', borderRadius: 5, cursor: 'pointer' },
-  stopRowActive: { background: 'rgba(110,114,245,0.18)' },
-  stopOffset: {
-    width: 42, background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)',
-    borderRadius: 4, color: '#ECECEF', fontSize: 11, padding: '3px 5px', outline: 'none',
-  },
-  stopSwatch: { width: 16, height: 16, borderRadius: 4, border: '1px solid rgba(255,255,255,0.2)', flexShrink: 0 },
-  stopHex: { flex: 1, color: '#ECECEF', fontSize: 11, fontFamily: 'monospace' },
-  stopPct: { color: '#9B9BA6', fontSize: 11 },
-  stopRemove: {
-    width: 18, height: 18, borderRadius: 4, border: 'none', background: 'transparent',
-    color: '#9B9BA6', cursor: 'pointer', fontSize: 14, lineHeight: 1,
-  },
-  svCanvas: { borderRadius: 4, cursor: 'default', display: 'block' },
+  stopList: { display: 'flex', flexDirection: 'column', maxHeight: 96, overflowY: 'auto' },
+  stopRow: { display: 'flex', alignItems: 'center', gap: 8, height: 32, padding: '0 0 0 4px', borderRadius: T.rMd, cursor: 'pointer' },
+  stopRowActive: { background: T.accentSoft },
+  stopHex: { flex: 1, color: T.text },
+  stopPct: { color: T.textSecondary },
+  svCanvas: { borderRadius: T.rSm, cursor: 'default', display: 'block' },
   slider: { borderRadius: 7, cursor: 'ew-resize', display: 'block' },
-  row: { display: 'flex', alignItems: 'center', gap: 6 },
-  swatch: { width: 20, height: 20, borderRadius: 4, border: '1px solid rgba(255,255,255,0.15)', flexShrink: 0 },
-  hexInput: {
-    flex: 1, background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.1)',
-    borderRadius: 4, color: '#ECECEF', fontSize: 12, padding: '3px 6px',
-    outline: 'none', fontFamily: 'monospace',
-  },
+  row: { display: 'flex', alignItems: 'center', gap: 8 },
 };

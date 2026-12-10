@@ -1,4 +1,4 @@
-import { Page, DesignFile, Shape } from '../../shared/types';
+import { Page, DesignFile } from '../../shared/types';
 import { pageToSvg, exportShapeSvg } from '../../shared/codegen';
 import { renderPage } from '../canvas/renderer';
 import { saveExportFile } from '../io/fileIO';
@@ -11,7 +11,10 @@ import { saveExportFile } from '../io/fileIO';
 function computeBounds(page: Page, ids?: string[]): { x: number; y: number; w: number; h: number } {
   if (ids && ids.length === 1) {
     const s = page.objects[ids[0]];
-    if (s) return { x: s.x, y: s.y, w: Math.round(s.width), h: Math.round(s.height) };
+    // Unrotated: use exact W/H (matches the right panel to the pixel). Rotated: fall back to
+    // the AABB (selrect) so the export covers the whole rotated shape instead of clipping it.
+    if (s && !s.rotation) return { x: s.x, y: s.y, w: Math.round(s.width), h: Math.round(s.height) };
+    if (s) return { x: s.selrect.x, y: s.selrect.y, w: Math.round(s.selrect.width), h: Math.round(s.selrect.height) };
   }
   const shapes = ids && ids.length > 0
     ? ids.map(id => page.objects[id]).filter(Boolean)
@@ -49,7 +52,6 @@ const RASTER_EXT: Record<RasterFormat, string> = {
 
 // Render the given target (page or selection) into an offscreen canvas at `scale`.
 function rasterize(
-  file: DesignFile,
   page: Page,
   scale: number,
   ids: string[] | undefined,
@@ -73,7 +75,7 @@ function rasterize(
   const renderTarget = ids && ids.length > 0 ? filteredPage(page, ids) : page;
   // skipBackground=true: the page background color is a canvas UI affordance only —
   // exported images show only the node's own fills, not the page canvas background.
-  renderPage(ctx, renderTarget, viewport, new Set(), images, undefined, null, file, undefined, true);
+  renderPage(ctx, renderTarget, viewport, new Set(), images, undefined, null, undefined, true);
   return canvas;
 }
 
@@ -86,7 +88,7 @@ export async function exportRaster(
   format: RasterFormat,
 ) {
   const opaqueBg = format === 'jpeg' ? (page.background || '#FFFFFF') : undefined;
-  const canvas = rasterize(file, page, scale, ids, images, opaqueBg);
+  const canvas = rasterize(page, scale, ids, images, opaqueBg);
   const suffix = scale === 1 ? '' : `@${scale}x`;
   // Synchronous toDataURL (not the async toBlob): an await before the native save dialog
   // consumes the click's transient activation and makes showSaveFilePicker throw.
@@ -170,7 +172,7 @@ export async function exportPdf(
   const { PDFDocument } = await import('pdf-lib');
   const bounds = computeBounds(page, ids);
   const scale = 2;
-  const canvas = rasterize(file, page, scale, ids, images);
+  const canvas = rasterize(page, scale, ids, images);
 
   const pdf = await PDFDocument.create();
   const pdfPage = pdf.addPage([bounds.w, bounds.h]);
@@ -179,7 +181,7 @@ export async function exportPdf(
 
   const bytes = await pdf.save();
   return saveExportFile({
-    blob: new Blob([bytes], { type: 'application/pdf' }),
+    blob: new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
     suggestedName: exportBaseName(page, ids),
     extension: 'pdf', description: 'PDF Document', mime: 'application/pdf',
   });
@@ -209,7 +211,7 @@ export async function exportPdfMultiPage(
   for (const frameId of frameIds) {
     const ids = [frameId];
     const bounds = computeBounds(page, ids);
-    const canvas = rasterize(file, page, scale, ids, images);
+    const canvas = rasterize(page, scale, ids, images);
     const pdfPage = pdf.addPage([bounds.w, bounds.h]);
     const png = await pdf.embedPng(await canvasToPngBytes(canvas));
     pdfPage.drawImage(png, { x: 0, y: 0, width: bounds.w, height: bounds.h });
@@ -217,7 +219,7 @@ export async function exportPdfMultiPage(
 
   const bytes = await pdf.save();
   return saveExportFile({
-    blob: new Blob([bytes], { type: 'application/pdf' }),
+    blob: new Blob([new Uint8Array(bytes)], { type: 'application/pdf' }),
     suggestedName: `${page.name || 'export'}-frames`,
     extension: 'pdf', description: 'PDF Document', mime: 'application/pdf',
   });

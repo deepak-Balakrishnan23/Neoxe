@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useDesignStore } from '../store/useDesignStore';
 import Icon from './Icon';
+import { T } from '../theme';
 
 // Bottom-centre transient toast. Auto-dismisses a few seconds after each showToast().
 export default function Toast() {
@@ -18,24 +19,21 @@ export default function Toast() {
 
   return (
     <div style={{ ...styles.wrap, opacity: visible ? 1 : 0, transform: `translateX(-50%) translateY(${visible ? 0 : 8}px)` }}>
-      <span style={styles.check}><Icon name="check" size={13} /></span>
+      <span style={styles.check}><Icon name="check" size={16} /></span>
       <span>{toast.message}</span>
     </div>
   );
 }
 
+// Figma "visual bell": menu-dark pill, 40px tall, bottom-centred above the toolbelt.
+// zIndex sits above ui.overlay (1000) so toasts fired from dialogs stay visible.
 const styles: Record<string, React.CSSProperties> = {
   wrap: {
-    position: 'fixed', bottom: 76, left: '50%', transform: 'translateX(-50%)',
-    zIndex: 700, display: 'flex', alignItems: 'center', gap: 8,
-    background: 'var(--bg-elevated-2)', color: 'var(--text)',
-    border: '1px solid var(--border-strong)', borderRadius: 10,
-    padding: '9px 14px', fontSize: 13, fontFamily: 'system-ui', fontWeight: 500,
-    boxShadow: '0 8px 28px rgba(0,0,0,0.45)',
+    position: 'fixed', bottom: 72, left: '50%', transform: 'translateX(-50%)',
+    zIndex: 1100, display: 'flex', alignItems: 'center', gap: 8,
+    height: 40, padding: '0 16px', whiteSpace: 'nowrap',
+    background: T.menuBg, color: T.menuText, borderRadius: T.rMd, boxShadow: T.shadowPopover,
     transition: 'opacity .18s ease, transform .18s ease', pointerEvents: 'none',
   },
-  check: {
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    width: 18, height: 18, borderRadius: '50%', background: 'var(--accent)', color: '#fff', flexShrink: 0,
-  },
+  check: { display: 'flex', flexShrink: 0 },
 };

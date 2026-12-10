@@ -1,0 +1,15 @@
+[package]
+name = "neoxe-pathops"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "NeoXe path operations: booleans (union, subtract, intersect, exclude), outline stroke with inside/center/outside alignment, arrowheads"
+
+[lints]
+workspace = true
+
+[dependencies]
+neoxe-geom = { workspace = true }
+neoxe-doc = { workspace = true }
+linesweeper = { workspace = true }

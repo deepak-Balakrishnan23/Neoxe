@@ -1,0 +1,25 @@
+[package]
+name = "neoxe-pdf"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "NeoXe PDF export (krilla): vector shapes, gradients, embedded images, aligned strokes as outlines, clips, masks, blend modes, real selectable text, effects as rasters, print options (bleed, marks, page boxes, CMYK)"
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-pdf = { workspace = true, features = ["write"] }
+neoxe-geom = { workspace = true }
+neoxe-color = { workspace = true }
+neoxe-doc = { workspace = true }
+neoxe-text = { workspace = true }
+neoxe-render = { workspace = true }
+neoxe-pathops = { workspace = true }
+krilla = { workspace = true }
+tiny-skia = { workspace = true }
+thiserror = { workspace = true }
+log = { workspace = true }
+
+[dev-dependencies]
+flate2 = "1"

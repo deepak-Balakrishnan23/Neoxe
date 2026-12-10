@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createAutoLayoutFromSelection } from './createAutoLayout';
+import { createAutoLayoutFromSelection, inferAutoLayoutForFrame, addAutoLayoutToFrameOps } from './createAutoLayout';
 import type { Page, Shape, ChangeOp } from './types';
 
 const fixedIdSeq = () => { let n = 0; return () => `id-${++n}`; };
@@ -108,3 +108,98 @@ describe('createAutoLayoutFromSelection', () => {
   });
 });
 
+
+// ── inferAutoLayoutForFrame ("Add auto layout" on an existing frame) ──────────
+// Converting a frame that already has children must PRESERVE the arrangement: padding
+// comes from the frame's insets, spacing from the gaps, alignment from the edges. The
+// original bug collapsed every child into the frame's top-left corner.
+
+function frame(props: Partial<Shape> & { id: string; x: number; y: number; width: number; height: number }): Shape {
+  return { ...rect(props as never), type: 'frame', name: 'Frame', childIds: props.childIds ?? [] };
+}
+
+describe('inferAutoLayoutForFrame', () => {
+  it('infers padding from the frame insets and spacing from the gap', () => {
+    // A header: 1440x80 frame, logo at x=48, nav ending at x=1409.
+    const logo = rect({ id: 'logo', x: 48, y: 26, width: 115, height: 28, parentId: 'hdr' });
+    const nav = rect({ id: 'nav', x: 1115, y: 26, width: 294, height: 28, parentId: 'hdr' });
+    const hdr = frame({ id: 'hdr', x: 0, y: 0, width: 1440, height: 80, childIds: ['logo', 'nav'] });
+
+    const al = inferAutoLayoutForFrame(hdr, [logo, nav]);
+    expect(al.direction).toBe('horizontal');
+    expect(al.padding).toEqual({ top: 26, right: 31, bottom: 26, left: 48 });
+    expect(al.spacing).toBe(1115 - (48 + 115)); // 952
+    expect(al.alignItems).toBe('start');
+  });
+
+  it('detects a vertical stack and its average gap', () => {
+    const a = rect({ id: 'a', x: 24, y: 24, width: 200, height: 40, parentId: 'f' });
+    const b = rect({ id: 'b', x: 24, y: 80, width: 200, height: 40, parentId: 'f' });
+    const c = rect({ id: 'c', x: 24, y: 136, width: 200, height: 40, parentId: 'f' });
+    const f = frame({ id: 'f', x: 0, y: 0, width: 248, height: 200, childIds: ['a', 'b', 'c'] });
+
+    const al = inferAutoLayoutForFrame(f, [a, b, c]);
+    expect(al.direction).toBe('vertical');
+    expect(al.spacing).toBe(16);
+    expect(al.padding).toEqual({ top: 24, right: 24, bottom: 24, left: 24 });
+  });
+
+  it('detects centre cross-alignment when children are centred on the cross axis', () => {
+    // Different heights, common centre line at y=50.
+    const a = rect({ id: 'a', x: 10, y: 40, width: 30, height: 20, parentId: 'f' });
+    const b = rect({ id: 'b', x: 60, y: 30, width: 30, height: 40, parentId: 'f' });
+    const f = frame({ id: 'f', x: 0, y: 0, width: 100, height: 100, childIds: ['a', 'b'] });
+    expect(inferAutoLayoutForFrame(f, [a, b]).alignItems).toBe('center');
+  });
+
+  it('infers exact insets for a single child and omits spacing', () => {
+    const label = rect({ id: 'l', x: 16, y: 12, width: 68, height: 20, parentId: 'btn' });
+    const btn = frame({ id: 'btn', x: 0, y: 0, width: 100, height: 44, childIds: ['l'] });
+    const al = inferAutoLayoutForFrame(btn, [label]);
+    expect(al.padding).toEqual({ top: 12, right: 16, bottom: 12, left: 16 });
+    expect(al.spacing).toBeUndefined();
+  });
+
+  it('falls back to defaults for an empty frame', () => {
+    const f = frame({ id: 'f', x: 0, y: 0, width: 100, height: 100 });
+    expect(inferAutoLayoutForFrame(f, [])).toEqual({
+      direction: 'horizontal',
+      padding: { top: 0, right: 0, bottom: 0, left: 0 },
+      justifyContent: 'start',
+      alignItems: 'start',
+    });
+  });
+
+  it('never produces negative padding when a child overflows the frame', () => {
+    const over = rect({ id: 'o', x: -20, y: -10, width: 200, height: 200, parentId: 'f' });
+    const f = frame({ id: 'f', x: 0, y: 0, width: 100, height: 100, childIds: ['o'] });
+    const al = inferAutoLayoutForFrame(f, [over]);
+    expect(al.padding).toEqual({ top: 0, right: 0, bottom: 0, left: 0 });
+  });
+
+  it('ignores hidden and absolutely-positioned children when inferring', () => {
+    const a = rect({ id: 'a', x: 20, y: 20, width: 40, height: 40, parentId: 'f' });
+    const ghost = { ...rect({ id: 'g', x: 500, y: 500, width: 10, height: 10, parentId: 'f' }), hidden: true };
+    const abs = { ...rect({ id: 'ab', x: 900, y: 900, width: 10, height: 10, parentId: 'f' }), layoutPositioning: 'absolute' as const };
+    const f = frame({ id: 'f', x: 0, y: 0, width: 80, height: 80, childIds: ['a', 'g', 'ab'] });
+    const al = inferAutoLayoutForFrame(f, [a, ghost, abs]);
+    expect(al.padding).toEqual({ top: 20, right: 20, bottom: 20, left: 20 });
+  });
+});
+
+describe('addAutoLayoutToFrameOps', () => {
+  it('keeps the frame fixed-size, locks children fixed, and infers layout in place', () => {
+    const frame = { ...rect({ id: 'f', x: 0, y: 0, width: 300, height: 100 }), type: 'frame' as const, childIds: ['a', 'b'] };
+    const a = rect({ id: 'a', x: 10, y: 10, width: 50, height: 50, parentId: 'f' });
+    const b = rect({ id: 'b', x: 80, y: 10, width: 50, height: 50, parentId: 'f' });
+    const ops = addAutoLayoutToFrameOps(frame, [a, b]);
+    const set = (id: string, attr: string) => ops.find(o => o.op === 'set' && o.id === id && o.attr === attr) as any;
+    expect(set('f', 'autoLayout').val.direction).toBe('horizontal');
+    expect(set('f', 'widthMode').val).toBe('fixed');
+    expect(set('f', 'heightMode').val).toBe('fixed');
+    expect(set('a', 'widthMode').val).toBe('fixed');
+    expect(set('b', 'heightMode').val).toBe('fixed');
+    // No wrapper frame is created — that's the multi-select ⇧A path.
+    expect(ops.some(o => o.op === 'add')).toBe(false);
+  });
+});

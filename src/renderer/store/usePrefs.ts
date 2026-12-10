@@ -8,8 +8,11 @@ export interface Preferences {
   theme: 'dark' | 'light';
   showRulers: boolean;
   showGuides: boolean;
+  showPixelGrid: boolean;
   snapToGuides: boolean;
   leftPanelCollapsed: boolean;
+  /** Which left-panel view the nav rail shows (Figma: File / Assets / Variables). */
+  leftTab: 'layers' | 'assets' | 'tokens';
 }
 
 const PREFS_KEY = 'edit-prefs';
@@ -22,8 +25,10 @@ const DEFAULTS: Preferences = {
   theme: 'dark',
   showRulers: true,
   showGuides: true,
+  showPixelGrid: true,
   snapToGuides: true,
   leftPanelCollapsed: false,
+  leftTab: 'layers',
 };
 
 function load(): Preferences {

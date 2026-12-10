@@ -1,6 +1,9 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo } from 'react';
 import { useDesignStore } from '../store/useDesignStore';
-import { generateCode, CodeFormat, cssClassName } from '../../shared/codegen';
+import { generateCode, CodeFormat } from '../../shared/codegen';
+import Icon from './Icon';
+import { ui } from '../ui';
+import { T } from '../theme';
 
 const FORMATS: { id: CodeFormat; label: string }[] = [
   { id: 'css', label: 'CSS' },
@@ -20,11 +23,15 @@ export default function InspectPanel() {
     ? page.objects[[...selectedIds][0]]
     : null;
 
-  if (!shape || !page) {
-    return <div style={s.empty}>Select a shape to inspect its code</div>;
-  }
+  // Memoized so the full CSS/SVG/HTML string isn't regenerated on unrelated re-renders
+  // (e.g. the 1.2s `copied` toggle) — only when the shape, page, or format actually change.
+  const code = useMemo(
+    () => (shape && page) ? generateCode(shape, page, format) : '',
+    [shape, page, format]);
 
-  const code = generateCode(shape, page, format);
+  if (!shape || !page) {
+    return <div style={ui.empty}>Select a shape to inspect its code</div>;
+  }
 
   const copy = () => {
     navigator.clipboard?.writeText(code);
@@ -32,43 +39,68 @@ export default function InspectPanel() {
     setTimeout(() => setCopied(false), 1200);
   };
 
+  // Position relative to the parent container (Figma model) — the page-absolute
+  // canvas coordinate is meaningless for handoff.
+  const parent = shape.parentId ? page.objects[shape.parentId] : null;
+
   return (
     <div style={s.wrap}>
       {/* Measurements */}
-      <div style={s.measures}>
-        <Measure label="W" value={Math.round(shape.width)} />
-        <Measure label="H" value={Math.round(shape.height)} />
-        <Measure label="X" value={Math.round(shape.x)} />
-        <Measure label="Y" value={Math.round(shape.y)} />
-        {shape.rotation !== 0 && <Measure label="∠" value={shape.rotation} unit="°" />}
-      </div>
-
-      {/* Format tabs */}
-      <div style={s.formatTabs}>
-        {FORMATS.map(f => (
-          <button key={f.id}
-            style={{ ...s.formatTab, ...(format === f.id ? s.formatActive : {}) }}
-            onClick={() => setFormat(f.id)}>{f.label}</button>
-        ))}
+      <div style={ui.section}>
+        <div style={ui.sectionHeader}><span style={ui.sectionTitle}>Layout</span></div>
+        <div style={s.measures}>
+          <Measure label="W" value={Math.round(shape.width)} />
+          <Measure label="H" value={Math.round(shape.height)} />
+          <Measure label="X" value={Math.round(shape.x - (parent?.x ?? 0))} />
+          <Measure label="Y" value={Math.round(shape.y - (parent?.y ?? 0))} />
+          {shape.rotation !== 0 && <Measure label="∠" value={shape.rotation} unit="°" />}
+        </div>
+        {parent && <div style={s.relNote}>X/Y relative to “{parent.name}”</div>}
       </div>
 
       {/* Code */}
-      <div style={s.codeWrap}>
-        <button style={s.copyBtn} onClick={copy}>{copied ? '✓ Copied' : '⧉ Copy'}</button>
+      <div style={s.codeSection}>
+        <div style={ui.sectionHeader}>
+          <span style={ui.sectionTitle}>Code</span>
+          <button className="hover-fill" style={{ ...ui.secondaryBtn, padding: '0 8px' }} onClick={copy}>
+            <Icon name={copied ? 'check' : 'copy'} size={16} strokeWidth={1} />
+            {copied ? 'Copied' : 'Copy'}
+          </button>
+        </div>
+        <div style={s.formatTabs}>
+          {FORMATS.map(f => (
+            <button key={f.id}
+              className={format === f.id ? undefined : 'hover-fill'}
+              style={{ ...ui.tab, ...(format === f.id ? ui.tabActive : {}) }}
+              onClick={() => setFormat(f.id)}>{f.label}</button>
+          ))}
+        </div>
         <pre style={s.code}>{code}</pre>
       </div>
 
-      {/* Fills / measurements details */}
-      {shape.fills.length > 0 && (
-        <div style={s.colorList}>
-          <div style={s.colorHeader}>Colors</div>
+      {/* Typography (text shapes) — font details for handoff, Figma-style */}
+      {shape.type === 'text' && shape.textStyle && (
+        <div style={ui.section}>
+          <div style={ui.sectionHeader}><span style={ui.sectionTitle}>Typography</span></div>
+          <div style={s.typoGrid}>
+            <span style={ui.label}>Font</span><span style={s.typoVal}>{shape.textStyle.fontFamily}</span>
+            <span style={ui.label}>Weight</span><span style={s.typoVal}>{shape.textStyle.fontWeight}</span>
+            <span style={ui.label}>Size</span><span style={s.typoVal}>{shape.textStyle.fontSize}px</span>
+            <span style={ui.label}>Line height</span><span style={s.typoVal}>{shape.textStyle.lineHeight}</span>
+            {!!shape.textStyle.letterSpacing && (<><span style={ui.label}>Letter</span><span style={s.typoVal}>{shape.textStyle.letterSpacing}px</span></>)}
+          </div>
+        </div>
+      )}
+
+      {/* Colors — solid fills + stroke colors, click to copy */}
+      {(shape.fills.some(f => f.type === 'solid') || shape.strokes.length > 0) && (
+        <div style={ui.section}>
+          <div style={ui.sectionHeader}><span style={ui.sectionTitle}>Colors</span></div>
           {shape.fills.map((f, i) => f.type === 'solid' && (
-            <div key={i} style={s.colorRow}
-              onClick={() => navigator.clipboard?.writeText(f.color)}>
-              <div style={{ ...s.swatch, background: f.color }} />
-              <span style={s.colorVal}>{f.color.toUpperCase()}</span>
-              <span style={s.copyHint}>click to copy</span>
-            </div>
+            <ColorRow key={`f${i}`} color={f.color} kind="Fill" />
+          ))}
+          {shape.strokes.map((st, i) => (
+            <ColorRow key={`s${i}`} color={st.color} kind="Stroke" />
           ))}
         </div>
       )}
@@ -76,45 +108,47 @@ export default function InspectPanel() {
   );
 }
 
+function ColorRow({ color, kind }: { color: string; kind: string }) {
+  return (
+    <div style={s.row} title="Click to copy" onClick={() => navigator.clipboard?.writeText(color)}>
+      <div className="hover-fill" style={s.pill}>
+        <div style={{ ...ui.swatch, background: color }} />
+        <span style={s.colorVal}>{color.replace('#', '').toUpperCase()}</span>
+        <span style={ui.label}>{kind}</span>
+      </div>
+    </div>
+  );
+}
+
 function Measure({ label, value, unit }: { label: string; value: number; unit?: string }) {
   return (
-    <div style={s.measure}>
-      <div style={s.measureLabel}>{label}</div>
-      <div style={s.measureValue}>{value}{unit ?? 'px'}</div>
+    <div style={ui.field}>
+      <span style={ui.fieldLabel}>{label}</span>
+      <span style={s.measureValue}>{value}{unit ?? 'px'}</span>
     </div>
   );
 }
 
 const s: Record<string, React.CSSProperties> = {
-  wrap: { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'system-ui' },
-  empty: { padding: 16, color: 'var(--text-secondary)', fontSize: 12, fontFamily: 'system-ui' },
-  measures: { display: 'flex', gap: 6, padding: '10px 12px', flexWrap: 'wrap', borderBottom: '1px solid var(--border)' },
-  measure: { background: 'var(--border)', borderRadius: 4, padding: '4px 8px', minWidth: 42 },
-  measureLabel: { fontSize: 9, color: 'var(--text-secondary)', textTransform: 'uppercase' },
-  measureValue: { fontSize: 12, color: 'var(--text)', fontVariantNumeric: 'tabular-nums' },
-  formatTabs: { display: 'flex', gap: 2, padding: '8px 8px 4px', flexWrap: 'wrap' },
-  formatTab: {
-    background: 'var(--border)', border: 'none', color: 'var(--text-secondary)',
-    fontSize: 11, padding: '3px 8px', borderRadius: 4, cursor: 'pointer',
+  wrap: { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  measures: { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, padding: '0 8px 0 16px' },
+  measureValue: { flex: 1, minWidth: 0, fontVariantNumeric: 'tabular-nums', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  relNote: { color: T.textMuted, padding: '8px 8px 0 16px' },
+  codeSection: {
+    flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column',
+    paddingBottom: 12, borderBottom: `1px solid ${T.border}`,
   },
-  formatActive: { background: 'var(--accent-soft)', color: 'var(--text)' },
-  codeWrap: { position: 'relative', margin: '4px 8px', flex: 1, minHeight: 0, overflow: 'hidden' },
-  copyBtn: {
-    position: 'absolute', top: 6, right: 6, zIndex: 2,
-    background: 'rgba(30,30,46,0.9)', border: '1px solid var(--border-strong)',
-    color: 'var(--text)', fontSize: 10, padding: '3px 8px', borderRadius: 4, cursor: 'pointer',
-  },
+  formatTabs: { display: 'flex', gap: 2, padding: '0 8px 8px', flexWrap: 'wrap', flexShrink: 0 },
   code: {
-    background: 'var(--bg-inset)', borderRadius: 6, padding: '10px',
-    fontSize: 11, lineHeight: 1.5, color: 'var(--text)',
-    fontFamily: 'ui-monospace, Menlo, monospace',
-    overflow: 'auto', height: '100%', margin: 0,
+    flex: 1, minHeight: 0, margin: '0 8px 0 16px', padding: 8, overflow: 'auto',
+    background: T.bgElevated, borderRadius: T.rMd, color: T.text,
+    fontFamily: T.mono, fontSize: 11, lineHeight: '16px',
     whiteSpace: 'pre-wrap', wordBreak: 'break-word',
   },
-  colorList: { padding: '8px 12px', borderTop: '1px solid var(--border)' },
-  colorHeader: { fontSize: 10, color: 'var(--text-secondary)', textTransform: 'uppercase', marginBottom: 6 },
-  colorRow: { display: 'flex', alignItems: 'center', gap: 6, padding: '2px 0', cursor: 'pointer', fontSize: 12 },
-  swatch: { width: 14, height: 14, borderRadius: 3, border: '1px solid var(--border-strong)' },
-  colorVal: { color: 'var(--text)', fontFamily: 'monospace', fontSize: 11 },
-  copyHint: { color: 'var(--text-muted)', fontSize: 9, marginLeft: 'auto' },
+  typoGrid: { display: 'grid', gridTemplateColumns: 'auto 1fr', gap: '8px 16px', padding: '0 8px 0 16px' },
+  typoVal: { color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  // Figma list grammar: 32px row, 8px side inset, 24px r5 pill, content at the 16px gutter.
+  row: { height: 32, padding: '4px 8px', cursor: 'pointer' },
+  pill: { display: 'flex', alignItems: 'center', gap: 8, height: 24, borderRadius: T.rMd, padding: '0 8px' },
+  colorVal: { flex: 1, color: T.text },
 };

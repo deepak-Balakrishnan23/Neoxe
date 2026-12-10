@@ -1,10 +1,13 @@
-import React, { useState, useRef, useCallback } from 'react';
-import { Shape, Page, VectorChildNode } from '../../shared/types';
+import React, { useState, useRef, useCallback, useEffect, useMemo } from 'react';
+import { Shape, Page, VectorChildNode, ChangeOp } from '../../shared/types';
 import { useDesignStore } from '../store/useDesignStore';
 import { api } from '../ipc/api';
 import AssetsPanel from './AssetsPanel';
 import TokensPanel from './TokensPanel';
 import Icon, { IconName } from './Icon';
+import { usePrefs } from '../store/usePrefs';
+import { ui } from '../ui';
+import Menu, { MenuEntry } from './Menu';
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -16,9 +19,36 @@ const TYPE_ICONS: Record<string, IconName> = {
   image: 'image', svg: 'code', vector: 'code', path: 'pen', bool: 'group', group: 'group',
 };
 
+const isContainerShape = (s: Shape) => s.type === 'frame' || s.type === 'group' || s.type === 'vector'
+  || s.type === 'bool';   // a bool owns its operands; they stay editable
+
+function ancestorsOf(page: Page, id: string): string[] {
+  const out: string[] = [];
+  for (let p = page.objects[id]?.parentId; p; p = page.objects[p]?.parentId) out.push(p);
+  return out;
+}
+
+/** Row ids in on-screen order (top → bottom), skipping collapsed subtrees and filtered rows. */
+function visibleOrder(page: Page, collapsed: Set<string>, filter: Set<string> | null): string[] {
+  const out: string[] = [];
+  const walk = (ids: string[]) => {
+    for (const id of [...ids].reverse()) {
+      const s = page.objects[id];
+      if (!s || (filter && !filter.has(id))) continue;
+      out.push(id);
+      if (isContainerShape(s) && s.type !== 'vector' && (filter || !collapsed.has(id))) walk(s.childIds);
+    }
+  };
+  walk(page.childIds);
+  return out;
+}
+
+type SelectMode = 'range' | 'toggle' | null;
+interface CtxPos { x: number; y: number; id: string }
+
 export default function LayersPanel() {
-  const [panelTab, setPanelTab] = useState<'layers' | 'assets' | 'tokens'>('layers');
-  const { file, activePage, selectedIds, toggleSelected, setSelectedIds, setFile, clearSelection, vectorEditShapeId, vectorEditChildId, setVectorEditShapeId, setVectorEditChildId, groupEditId, setGroupEditId, setSvgEditShapeId, setLivePreviewSvg } = useDesignStore();
+  const panelTab = usePrefs(s => s.leftTab);
+  const { file, activePage, selectedIds, toggleSelected, setSelectedIds, setFile, clearSelection, vectorEditChildId, setVectorEditShapeId, setVectorEditChildId, groupEditId, setGroupEditId, setSvgEditShapeId, setLivePreviewSvg } = useDesignStore();
   const page = activePage();
 
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
@@ -26,9 +56,79 @@ export default function LayersPanel() {
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<DropTarget | null>(null);
   const [renamingPageId, setRenamingPageId] = useState<string | null>(null);
+  const [query, setQuery] = useState<string | null>(null);   // null = search closed
+  const [ctx, setCtx] = useState<CtxPos | null>(null);
+  const [pageCtx, setPageCtx] = useState<CtxPos | null>(null);
+  const [scrollTarget, setScrollTarget] = useState<{ id: string } | null>(null);
+  const anchorRef = useRef<string | null>(null);       // shift-click range anchor
+  const fromPanelRef = useRef(false);                  // selection change originated here
+  const listRef = useRef<HTMLDivElement>(null);
 
-  const toggleCollapse = (id: string) =>
-    setCollapsed(s => { const n = new Set(s); n.has(id) ? n.delete(id) : n.add(id); return n; });
+  // Search: matching layers plus their ancestors (so matches keep their place in the tree).
+  const filter = useMemo(() => {
+    const q = query?.trim().toLowerCase();
+    if (!page || !q) return null;
+    const set = new Set<string>();
+    for (const s of Object.values(page.objects)) {
+      if (!s.name.toLowerCase().includes(q)) continue;
+      set.add(s.id);
+      for (const a of ancestorsOf(page, s.id)) set.add(a);
+    }
+    return set;
+  }, [page, query]);
+
+  // useCallback so LayerRow (memoized) sees a stable handler reference across renders.
+  // ⌥-click toggles the whole subtree (Figma).
+  const toggleCollapse = useCallback((id: string, deep: boolean) => {
+    const p = useDesignStore.getState().activePage();
+    setCollapsed(s => {
+      const ids = [id];
+      if (deep && p) for (let i = 0; i < ids.length; i++) {
+        for (const c of p.objects[ids[i]]?.childIds ?? []) if (p.objects[c] && isContainerShape(p.objects[c])) ids.push(c);
+      }
+      const collapse = !s.has(id);
+      const n = new Set(s);
+      for (const i of ids) collapse ? n.add(i) : n.delete(i);
+      return n;
+    });
+  }, []);
+
+  const expandAncestors = (p: Page, ids: string[]) => {
+    const anc = new Set(ids.flatMap(id => ancestorsOf(p, id)));
+    setCollapsed(s => [...anc].some(a => s.has(a)) ? new Set([...s].filter(x => !anc.has(x))) : s);
+  };
+
+  // Selection changed on the canvas → reveal it: expand ancestors, scroll the row into view.
+  useEffect(() => {
+    if (fromPanelRef.current) { fromPanelRef.current = false; return; }
+    const p = useDesignStore.getState().activePage();
+    if (!p || selectedIds.size === 0) return;
+    expandAncestors(p, [...selectedIds]);
+    setScrollTarget({ id: [...selectedIds][0] });
+  }, [selectedIds]);
+
+  // Runs after the render that applied the expansion above, so the row exists.
+  useEffect(() => {
+    if (!scrollTarget) return;
+    listRef.current?.querySelector(`[data-layer-id="${CSS.escape(scrollTarget.id)}"]`)
+      ?.scrollIntoView({ block: 'nearest' });
+  }, [scrollTarget]);
+
+  // ⌘R (dispatched by Canvas): inline-rename that layer, revealing it first.
+  useEffect(() => {
+    const onRename = (e: Event) => {
+      const id = (e as CustomEvent<string>).detail;
+      const p = useDesignStore.getState().activePage();
+      if (!p?.objects[id]) return;
+      usePrefs.getState().set({ leftTab: 'layers', leftPanelCollapsed: false });
+      if (filter && !filter.has(id)) setQuery(null);
+      expandAncestors(p, [id]);
+      setRenamingId(id);
+      setScrollTarget({ id });
+    };
+    window.addEventListener('layers:rename', onRename);
+    return () => window.removeEventListener('layers:rename', onRename);
+  }, [filter]);
 
   // ── Visibility & lock ───────────────────────────────────────────────────────
   const toggleAttr = useCallback(async (shape: Shape, attr: 'hidden' | 'locked') => {
@@ -52,7 +152,7 @@ export default function LayersPanel() {
   }, [page, setFile]);
 
   // ── Drag-to-reorder ─────────────────────────────────────────────────────────
-  const handleDragStart = (id: string) => { setDraggingId(id); };
+  const handleDragStart = useCallback((id: string) => { setDraggingId(id); }, []);
 
   const handleDragOver = useCallback((e: React.DragEvent, targetId: string, isContainer: boolean) => {
     e.preventDefault();
@@ -103,101 +203,141 @@ export default function LayersPanel() {
 
   const handleDragEnd = () => { setDraggingId(null); setDropTarget(null); };
 
+  // Stable row callbacks so memoized LayerRows don't re-render just because the panel did.
+  // Plain click = select only; ⌘/Ctrl = toggle; ⇧ = range from the anchor over visible rows.
+  const onSelectRow = useCallback((id: string, mode: SelectMode) => {
+    const page = useDesignStore.getState().activePage();
+    if (!page) return;
+    // Exit any vector / SVG anchor edit mode when selecting a different layer
+    setVectorEditShapeId(null);
+    setVectorEditChildId(null);
+    setSvgEditShapeId(null);
+    setLivePreviewSvg(null);
+    const s = page.objects[id];
+    const par = s?.parentId ? page.objects[s.parentId] : null;
+    if (par?.isSVGImport && groupEditId !== par.id) setGroupEditId(par.id);
+    fromPanelRef.current = true;
+    if (mode === 'range' && anchorRef.current) {
+      const order = visibleOrder(page, collapsed, filter);
+      const a = order.indexOf(anchorRef.current), b = order.indexOf(id);
+      if (a !== -1 && b !== -1) { setSelectedIds(order.slice(Math.min(a, b), Math.max(a, b) + 1)); return; }
+    }
+    anchorRef.current = id;
+    toggleSelected(id, mode === 'toggle');
+  }, [collapsed, filter, groupEditId, setVectorEditShapeId, setVectorEditChildId, setSvgEditShapeId, setLivePreviewSvg, setGroupEditId, toggleSelected, setSelectedIds]);
+
+  const onRowContextMenu = useCallback((e: React.MouseEvent, id: string) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!useDesignStore.getState().selectedIds.has(id)) onSelectRow(id, null);
+    setCtx({ x: e.clientX, y: e.clientY, id });
+  }, [onSelectRow]);
+
+  const onSelectVectorChildRow = useCallback((shapeId: string, childId: string) => {
+    setVectorEditShapeId(shapeId);
+    setVectorEditChildId(childId);
+  }, [setVectorEditShapeId, setVectorEditChildId]);
+
   if (!page) return (
     <div style={styles.panel}>
-      <TabBar tab={panelTab} onSwitch={setPanelTab} />
-      <div style={styles.empty}>No file open</div>
+      <FileHeader />
+      <div style={ui.empty}>No file open</div>
     </div>
   );
 
   const rootIds = [...page.childIds].reverse();
+
+  // Layer context menu — acts on the whole selection, like Figma.
+  const layerMenuItems = (shape: Shape): MenuEntry[] => {
+    const run = async (ops: ChangeOp[], after?: () => void) => {
+      if (ops.length === 0) return;
+      const res = await api.applyChanges({ pageId: page.id, ops });
+      if (res.ok && res.data) { setFile(res.data); after?.(); }
+    };
+    const sel = () => [...useDesignStore.getState().selectedIds].filter(id => page.objects[id]);
+    const setAll = (attr: 'hidden' | 'locked') =>
+      run(sel().map(id => ({ op: 'set' as const, id, attr, val: !shape[attr] })));
+    // Same ops as the canvas's Bring to front / Send to back.
+    const restack = (front: boolean) => run(sel().map(id => {
+      const s = page.objects[id];
+      const siblings = s.parentId ? (page.objects[s.parentId]?.childIds ?? []) : page.childIds;
+      return { op: 'move' as const, id, parentId: s.parentId ?? null, index: front ? siblings.length - 1 : 0 };
+    }));
+    const del = () => {
+      const ids = sel();
+      const set = new Set(ids);
+      return run(ids.filter(id => !ancestorsOf(page, id).some(a => set.has(a))).map(id => ({ op: 'del' as const, id })), clearSelection);
+    };
+    return [
+      { label: 'Rename', hint: '⌘R', onSelect: () => setRenamingId(shape.id) },
+      'sep',
+      { label: 'Bring to front', hint: '⌘⌥]', onSelect: () => void restack(true) },
+      { label: 'Send to back', hint: '⌘⌥[', onSelect: () => void restack(false) },
+      'sep',
+      { label: shape.hidden ? 'Show' : 'Hide', hint: '⇧⌘H', onSelect: () => void setAll('hidden') },
+      { label: shape.locked ? 'Unlock' : 'Lock', hint: '⇧⌘L', onSelect: () => void setAll('locked') },
+      'sep',
+      { label: 'Delete', hint: '⌫', onSelect: () => void del() },
+    ];
+  };
+
+  const pageMenuItems = (pageId: string): MenuEntry[] => [
+    { label: 'Rename', onSelect: () => setRenamingPageId(pageId) },
+    { label: 'Duplicate page', onSelect: async () => {
+      const res = await api.duplicatePage(pageId);
+      if (res.ok && res.data) { setFile(res.data); clearSelection(); }
+    } },
+    ...(file!.pages.length > 1 ? ['sep' as const, { label: 'Delete page', onSelect: async () => {
+      const res = await api.deletePage(pageId);
+      if (res.ok && res.data) { setFile(res.data); clearSelection(); }
+    } }] : []),
+  ];
 
   return (
     <div style={styles.panel}
       onDragOver={(e) => e.preventDefault()}
       onDrop={panelTab === 'layers' ? handleDrop : undefined}
     >
-      <TabBar tab={panelTab} onSwitch={setPanelTab} />
+      <FileHeader />
 
-      {/* Assets panel */}
       {panelTab === 'assets' && <AssetsPanel />}
-
-      {/* Tokens panel */}
       {panelTab === 'tokens' && <TokensPanel />}
 
-      {/* Layers panel */}
       {panelTab === 'layers' && <>
-      <div style={styles.list} onDragEnd={handleDragEnd}>
-        {rootIds.map(id => (
-          <LayerRow
-            key={id}
-            id={id}
-            depth={0}
-            page={page}
-            selectedIds={selectedIds}
-            collapsed={collapsed}
-            renamingId={renamingId}
-            draggingId={draggingId}
-            dropTarget={dropTarget}
-            onSelect={(id, multi) => {
-              // Exit any vector / SVG anchor edit mode when selecting a different layer
-              setVectorEditShapeId(null);
-              setVectorEditChildId(null);
-              setSvgEditShapeId(null);
-              setLivePreviewSvg(null);
-              const s = page.objects[id];
-              const par = s?.parentId ? page.objects[s.parentId] : null;
-              if (par?.isSVGImport && groupEditId !== par.id) setGroupEditId(par.id);
-              toggleSelected(id, multi);
-            }}
-            onToggleCollapse={toggleCollapse}
-            onToggleAttr={toggleAttr}
-            onStartRename={setRenamingId}
-            onCommitRename={commitRename}
-            onDragStart={handleDragStart}
-            onDragOver={handleDragOver}
-            vectorEditChildId={vectorEditChildId}
-            onSelectVectorChild={(shapeId, childId) => {
-              setVectorEditShapeId(shapeId);
-              setVectorEditChildId(childId);
-            }}
-          />
-        ))}
-      </div>
-
-      {/* ── Pages ────────────────────────────────────────────────────────── */}
-      </> /* end layers tab */}
+      {/* ── Pages (Figma UI3: 40px header, 32px rows, 24px pill) ─────────── */}
       <div style={styles.pageSection}>
-        <div style={styles.pageSectionHeader}>
-          <span>Pages</span>
+        <div style={ui.sectionHeader}>
+          <span style={ui.sectionTitle}>Pages</span>
           <button
-            style={styles.addBtn}
-            title="Add page"
+            className="hover-fill"
+            style={ui.iconBtn}
+            title="Add new page"
+            aria-label="Add new page"
             onClick={async () => {
               const res = await api.addPage();
               if (res.ok && res.data) { setFile(res.data); clearSelection(); }
             }}
-          >＋</button>
+          ><Icon name="plus" size={16} strokeWidth={1} /></button>
         </div>
-        {file!.pages.map(p => (
-          <div
-            key={p.id}
-            style={{
-              ...styles.pageRow,
-              background: p.id === file!.activePageId ? 'var(--accent-soft)' : undefined,
-              color: p.id === file!.activePageId ? 'var(--text)' : 'var(--text-secondary)',
-            }}
+        <div style={styles.pageList}>
+        {file!.pages.map(p => {
+          const active = p.id === file!.activePageId;
+          return (
+          <div key={p.id} className="layer-row" style={styles.pageRow}
+            onContextMenu={(e) => { e.preventDefault(); setPageCtx({ x: e.clientX, y: e.clientY, id: p.id }); }}
             onClick={async () => {
-              if (p.id === file!.activePageId) return;
+              if (active) return;
               const res = await api.switchPage(p.id);
               if (res.ok && res.data) { setFile(res.data); clearSelection(); }
             }}
           >
+            <div className={active ? undefined : 'hover-fill'} style={{ ...styles.pagePill, background: active ? 'var(--bg-elevated)' : undefined, fontWeight: active ? 550 : 450 }}>
             {renamingPageId === p.id ? (
               <input
                 autoFocus
                 defaultValue={p.name}
                 style={styles.renameInput}
+                onFocus={(e) => e.currentTarget.select()}
                 onBlur={async (e) => {
                   const res = await api.renamePage(p.id, e.target.value || p.name);
                   if (res.ok && res.data) setFile(res.data);
@@ -220,62 +360,136 @@ export default function LayersPanel() {
             )}
             {file!.pages.length > 1 && (
               <button
-                style={styles.deletePageBtn}
+                className="layer-action"
+                style={{ ...ui.iconBtn, opacity: 0, color: 'var(--text-secondary)' }}
                 title="Delete page"
+                aria-label="Delete page"
                 onClick={async (e) => {
                   e.stopPropagation();
                   const res = await api.deletePage(p.id);
                   if (res.ok && res.data) { setFile(res.data); clearSelection(); }
                 }}
-              >×</button>
+              ><Icon name="trash" size={16} strokeWidth={1} /></button>
             )}
+            </div>
           </div>
+        ); })}
+        </div>
+      </div>
+
+      {/* ── Layers ─────────────────────────────────────────────────────────── */}
+      <div style={ui.sectionHeader}>
+        {query === null ? <>
+          <span style={ui.sectionTitle}>Layers</span>
+          <button className="hover-fill" style={ui.iconBtn} title="Search layers" aria-label="Search layers"
+            onClick={() => setQuery('')}><Icon name="search" size={16} strokeWidth={1} /></button>
+        </> : (
+          <div style={{ ...ui.field, flex: 1 }}>
+            <span style={ui.fieldLabel}><Icon name="search" size={16} strokeWidth={1} /></span>
+            <input
+              autoFocus
+              value={query}
+              placeholder="Find…"
+              aria-label="Search layers"
+              style={ui.fieldInput}
+              onChange={(e) => setQuery(e.target.value)}
+              onBlur={() => { if (!query) setQuery(null); }}
+              onKeyDown={(e) => { if (e.key === 'Escape') setQuery(null); e.stopPropagation(); }}
+            />
+          </div>
+        )}
+      </div>
+      <div ref={listRef} style={styles.list} onDragEnd={handleDragEnd}>
+        {filter?.size === 0 && <div style={ui.empty}>No matching layers</div>}
+        {rootIds.map(id => (
+          <LayerRow
+            key={id}
+            id={id}
+            depth={0}
+            inSelection={false}
+            collapsed={collapsed}
+            renamingId={renamingId}
+            draggingId={draggingId}
+            dropTarget={dropTarget}
+            filter={filter}
+            onSelect={onSelectRow}
+            onContextMenu={onRowContextMenu}
+            onToggleCollapse={toggleCollapse}
+            onToggleAttr={toggleAttr}
+            onStartRename={setRenamingId}
+            onCommitRename={commitRename}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            vectorEditChildId={vectorEditChildId}
+            onSelectVectorChild={onSelectVectorChildRow}
+          />
         ))}
       </div>
+      {ctx && page.objects[ctx.id] && (
+        <Menu x={ctx.x} y={ctx.y} minWidth={200} onClose={() => setCtx(null)} items={layerMenuItems(page.objects[ctx.id])} />
+      )}
+      {pageCtx && (
+        <Menu x={pageCtx.x} y={pageCtx.y} minWidth={180} onClose={() => setPageCtx(null)} items={pageMenuItems(pageCtx.id)} />
+      )}
+      </>}
     </div>
   );
 }
 
-// ── TabBar ───────────────────────────────────────────────────────────────────
+// ── File header (Figma UI3: 64px + divider; 13/550 file name, status line,
+// 32px "minimize" button that collapses the left panel) ─────────────────────
 
-type PanelTab = 'layers' | 'assets' | 'tokens';
-function TabBar({ tab, onSwitch }: { tab: PanelTab; onSwitch: (t: PanelTab) => void }) {
+function FileHeader() {
+  const { tabs, activeTabId, renameTab } = useDesignStore();
+  const setPrefs = usePrefs(s => s.set);
+  const tab = tabs.find(t => t.id === activeTabId);
+  const [editing, setEditing] = useState(false);
+  if (!tab) return null;
   return (
-    <div style={tabStyles.bar}>
-      <button style={{ ...tabStyles.btn, ...(tab === 'layers' ? tabStyles.active : {}) }} onClick={() => onSwitch('layers')}>Layers</button>
-      <button style={{ ...tabStyles.btn, ...(tab === 'assets' ? tabStyles.active : {}) }} onClick={() => onSwitch('assets')}>Assets</button>
-      <button style={{ ...tabStyles.btn, ...(tab === 'tokens' ? tabStyles.active : {}) }} onClick={() => onSwitch('tokens')}>Tokens</button>
+    <div style={styles.fileHeader}>
+      <div style={styles.fileRow}>
+        {editing ? (
+          <input
+            autoFocus
+            defaultValue={tab.filename}
+            style={{ ...ui.input, flex: 1, fontSize: 13, fontWeight: 550 }}
+            onFocus={e => e.currentTarget.select()}
+            onBlur={e => { void renameTab(tab.id, e.target.value); setEditing(false); }}
+            onKeyDown={e => {
+              if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+              if (e.key === 'Escape') setEditing(false);
+              e.stopPropagation();
+            }}
+          />
+        ) : (
+          <button style={styles.fileName} title="Rename file" onClick={() => setEditing(true)}>{tab.filename}</button>
+        )}
+        <button className="hover-fill" style={{ ...ui.iconBtn32, marginLeft: 'auto' }} title="Hide left panel (⌘\\)"
+          aria-label="Hide left panel" onClick={() => setPrefs({ leftPanelCollapsed: true })}>
+          <Icon name="panel-left" size={16} strokeWidth={1} />
+        </button>
+      </div>
+      <div style={styles.fileStatus}>{tab.isDirty ? 'Unsaved changes' : tab.savedFilePath ? 'Saved' : 'Draft'}</div>
     </div>
   );
 }
-
-const tabStyles: Record<string, React.CSSProperties> = {
-  bar: {
-    display: 'flex', borderBottom: '1px solid var(--border)',
-    flexShrink: 0,
-  },
-  btn: {
-    flex: 1, background: 'transparent', borderWidth: 0, borderStyle: 'solid',
-    borderBottomWidth: 2, borderBottomColor: 'transparent',
-    color: 'var(--text-secondary)', fontSize: 12, padding: '8px 4px', cursor: 'pointer',
-    fontFamily: 'system-ui',
-  },
-  active: { color: 'var(--text)', borderBottomColor: 'var(--accent)' },
-};
 
 // ── LayerRow ────────────────────────────────────────────────────────────────
 
 interface RowProps {
   id: string;
   depth: number;
-  page: Page;
-  selectedIds: Set<string>;
+  /** An ancestor is selected → Figma tints descendants with bg-selected-secondary. */
+  inSelection: boolean;
   collapsed: Set<string>;
   renamingId: string | null;
   draggingId: string | null;
   dropTarget: DropTarget | null;
-  onSelect: (id: string, multi: boolean) => void;
-  onToggleCollapse: (id: string) => void;
+  /** Search result set (matches + ancestors); null = no search. */
+  filter: Set<string> | null;
+  onSelect: (id: string, mode: SelectMode) => void;
+  onContextMenu: (e: React.MouseEvent, id: string) => void;
+  onToggleCollapse: (id: string, deep: boolean) => void;
   onToggleAttr: (shape: Shape, attr: 'hidden' | 'locked') => void;
   onStartRename: (id: string) => void;
   onCommitRename: (id: string, name: string) => void;
@@ -285,20 +499,38 @@ interface RowProps {
   onSelectVectorChild: (shapeId: string, childId: string) => void;
 }
 
-function LayerRow(props: RowProps) {
-  const { id, depth, page, selectedIds, collapsed, renamingId, draggingId, dropTarget } = props;
-  const shape = page.objects[id];
-  if (!shape) return null;
+const LayerRow = React.memo(function LayerRow(props: RowProps) {
+  const { id, depth, inSelection, collapsed, renamingId, draggingId, dropTarget } = props;
+  // Hooks must run before any early return (rules of hooks) — a shape toggling in/out of
+  // existence would otherwise change hook order and corrupt React's hook state.
+  const nameRef = useRef<HTMLInputElement>(null);
+  const renaming = renamingId === id;
+  // Select the whole name when rename mode opens, so typing replaces it (Figma behaviour).
+  // Must be an effect, not just onFocus: the double-click that opens the input also applies
+  // a native word-selection to it afterwards, which would clobber a select() done on focus.
+  useEffect(() => {
+    if (renaming && nameRef.current) { nameRef.current.focus(); nameRef.current.select(); }
+  }, [renaming]);
+  // Per-row subscriptions to THIS shape + its selection. Combined with the engine's
+  // structural-sharing snapshots (unchanged shapes keep their object identity), an edit to
+  // one shape re-renders only its own row — not the whole tree. (The `page` object identity
+  // changes every edit, so taking it as a prop would defeat the memo.)
+  const selected = useDesignStore(s => s.selectedIds.has(id));
+  const shape = useDesignStore(s => {
+    const f = s.file;
+    if (!f) return undefined;
+    const p = f.pages.find(pg => pg.id === f.activePageId);
+    return p?.objects[id];
+  });
+  if (!shape || (props.filter && !props.filter.has(id))) return null;
 
-  const selected = selectedIds.has(id);
-  const isContainer = shape.type === 'frame' || shape.type === 'group' || shape.type === 'vector';
-  const isCollapsed = collapsed.has(id);
+  const isContainer = isContainerShape(shape);
+  const isCollapsed = !props.filter && collapsed.has(id);   // search shows matches expanded
   const isDragging = draggingId === id;
   const isDropBefore = dropTarget?.id === id && dropTarget.pos === 'before';
   const isDropAfter = dropTarget?.id === id && dropTarget.pos === 'after';
   const isDropInside = dropTarget?.id === id && dropTarget.pos === 'inside';
-  const renaming = renamingId === id;
-  const nameRef = useRef<HTMLInputElement>(null);
+  const isComponent = !!(shape.componentId || shape.masterId);
 
   return (
     <>
@@ -306,33 +538,33 @@ function LayerRow(props: RowProps) {
       <div
         draggable
         className="layer-row"
+        data-layer-id={id}
+        onContextMenu={(e) => props.onContextMenu(e, id)}
         onDragStart={(e) => { e.stopPropagation(); props.onDragStart(id); }}
         onDragOver={(e) => props.onDragOver(e, id, isContainer)}
-        style={{
-          ...styles.row,
-          paddingLeft: 10 + depth * 16,
-          background: isDropInside || selected ? 'var(--accent-soft)' : undefined,
-          boxShadow: selected ? 'inset 2px 0 0 var(--accent)' : undefined,
-          color: selected ? 'var(--text)' : shape.hidden ? 'var(--text-faint)' : 'var(--text-secondary)',
-          opacity: isDragging ? 0.4 : 1,
-        }}
-        onClick={(e) => props.onSelect(id, e.shiftKey || e.metaKey)}
+        style={{ ...styles.row, opacity: isDragging ? 0.4 : 1 }}
+        onClick={(e) => props.onSelect(id, e.shiftKey ? 'range' : (e.metaKey || e.ctrlKey) ? 'toggle' : null)}
       >
+       <div style={{
+          ...styles.pill,
+          paddingLeft: depth * 16,
+          background: isDropInside || selected ? 'var(--accent-soft)' : inSelection ? 'var(--accent-soft-2)' : undefined,
+          color: isComponent ? 'var(--component-text)' : shape.hidden ? 'var(--text-muted)' : 'var(--text)',
+        }}>
         {/* Expand/collapse toggle */}
         <span
-          style={{ ...styles.chevron, opacity: isContainer ? 1 : 0 }}
-          onClick={(e) => { e.stopPropagation(); if (isContainer) props.onToggleCollapse(id); }}
+          style={{ ...styles.chevron, visibility: isContainer ? 'visible' : 'hidden' }}
+          onClick={(e) => { e.stopPropagation(); if (isContainer) props.onToggleCollapse(id, e.altKey); }}
         >
-          {isContainer && <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={11} />}
+          <Icon name={isCollapsed ? 'chevron-right' : 'chevron-down'} size={16} strokeWidth={1} />
         </span>
 
-        {/* Type icon — accent tint for component master/instance */}
+        {/* Type icon — tertiary until selected; purple for component master/instance */}
         <span style={{
           ...styles.typeIcon,
-          color: shape.componentId || shape.masterId ? 'var(--accent-hover)' : undefined,
-          opacity: shape.componentId || shape.masterId ? 1 : 0.75,
+          color: isComponent ? 'var(--component-text)' : selected ? 'var(--text)' : 'var(--text-muted)',
         }}>
-          <Icon name={shape.componentId || shape.masterId ? 'group' : (TYPE_ICONS[shape.type] ?? 'rect')} size={13} />
+          <Icon name={isComponent ? 'group' : (TYPE_ICONS[shape.type] ?? 'rect')} size={16} strokeWidth={1} />
         </span>
 
         {/* Name */}
@@ -342,6 +574,9 @@ function LayerRow(props: RowProps) {
             autoFocus
             defaultValue={shape.name}
             style={styles.renameInput}
+            // Select the whole name on focus so typing replaces it (Figma behaviour) —
+            // otherwise the caret lands at the end and typed text is appended.
+            onFocus={(e) => e.currentTarget.select()}
             onClick={(e) => e.stopPropagation()}
             onBlur={(e) => props.onCommitRename(id, e.target.value)}
             onKeyDown={(e) => {
@@ -358,6 +593,12 @@ function LayerRow(props: RowProps) {
             >
               {shape.name}
             </span>
+            {shape.isMask && (
+              <svg width="10" height="10" viewBox="0 0 10 10" style={{ flexShrink: 0, opacity: 0.65 }} aria-label="Mask">
+                <path d="M1 5a4 4 0 0 1 8 0 4 4 0 0 1-8 0Z" fill="none" stroke="currentColor" strokeWidth="1.4" />
+                <path d="M5 1a4 4 0 0 0 0 8Z" fill="currentColor" />
+              </svg>
+            )}
             {shape.autoLayout && (
               <svg
                 width="10" height="10" viewBox="0 0 10 10"
@@ -376,29 +617,30 @@ function LayerRow(props: RowProps) {
           </span>
         )}
 
-        {/* Eye & lock icons (right side) */}
+        {/* Lock & eye (right side) — revealed on hover, pinned when set */}
         <span
-          style={{ ...styles.icon, opacity: shape.hidden ? 1 : 0, color: shape.hidden ? 'var(--text-secondary)' : undefined }}
-          className="layer-action"
-          title={shape.hidden ? 'Show' : 'Hide'}
-          onClick={(e) => { e.stopPropagation(); props.onToggleAttr(shape, 'hidden'); }}
-        >
-          <Icon name={shape.hidden ? 'eye-off' : 'eye'} size={13} />
-        </span>
-        <span
-          style={{ ...styles.icon, opacity: shape.locked ? 1 : 0, color: shape.locked ? 'var(--danger)' : undefined }}
+          style={{ ...styles.icon, opacity: shape.locked ? 1 : 0 }}
           className="layer-action"
           title={shape.locked ? 'Unlock' : 'Lock'}
           onClick={(e) => { e.stopPropagation(); props.onToggleAttr(shape, 'locked'); }}
         >
-          <Icon name={shape.locked ? 'lock' : 'unlock'} size={13} />
+          <Icon name={shape.locked ? 'lock' : 'unlock'} size={16} strokeWidth={1} />
         </span>
+        <span
+          style={{ ...styles.icon, opacity: shape.hidden ? 1 : 0 }}
+          className="layer-action"
+          title={shape.hidden ? 'Show' : 'Hide'}
+          onClick={(e) => { e.stopPropagation(); props.onToggleAttr(shape, 'hidden'); }}
+        >
+          <Icon name={shape.hidden ? 'eye-off' : 'eye'} size={16} strokeWidth={1} />
+        </span>
+       </div>
       </div>
       {isDropAfter && <div style={styles.dropLine} />}
 
       {/* Children */}
       {isContainer && !isCollapsed && shape.type !== 'vector' && [...shape.childIds].reverse().map(childId => (
-        <LayerRow key={childId} {...props} id={childId} depth={depth + 1} />
+        <LayerRow key={childId} {...props} id={childId} depth={depth + 1} inSelection={selected || inSelection} />
       ))}
       {shape.type === 'vector' && !isCollapsed && (shape.vectorChildren ?? []).map(child => (
         <VectorChildRow
@@ -412,7 +654,7 @@ function LayerRow(props: RowProps) {
       ))}
     </>
   );
-}
+});
 
 // ── VectorChildRow ──────────────────────────────────────────────────────────
 
@@ -431,21 +673,14 @@ function VectorChildRow({ node, depth, selectedChildId, shapeId, onSelectChild }
   const isSelected = node.id === selectedChildId;
   return (
     <>
-      <div
-        style={{
-          ...styles.row,
-          paddingLeft: 10 + depth * 16,
-          background: isSelected ? 'var(--accent-soft)' : undefined,
-          boxShadow: isSelected ? 'inset 2px 0 0 var(--accent)' : undefined,
-          color: 'var(--text-secondary)',
-        }}
-        onClick={() => onSelectChild(shapeId, node.id)}
-      >
-        <span style={{ ...styles.chevron, opacity: 0 }}></span>
-        <span style={{ ...styles.typeIcon, opacity: 0.75 }}>
-          <Icon name={CHILD_ICONS[node.type] ?? 'rect'} size={13} />
-        </span>
-        <span style={styles.name}>{node.name}</span>
+      <div style={styles.row} onClick={() => onSelectChild(shapeId, node.id)}>
+        <div style={{ ...styles.pill, paddingLeft: depth * 16, background: isSelected ? 'var(--accent-soft)' : undefined }}>
+          <span style={{ ...styles.chevron, visibility: 'hidden' }} />
+          <span style={{ ...styles.typeIcon, color: isSelected ? 'var(--text)' : 'var(--text-muted)' }}>
+            <Icon name={CHILD_ICONS[node.type] ?? 'rect'} size={16} strokeWidth={1} />
+          </span>
+          <span style={styles.name}>{node.name}</span>
+        </div>
       </div>
       {node.type === 'vector-group' && (node.children ?? []).map(child => (
         <VectorChildRow
@@ -465,152 +700,39 @@ function VectorChildRow({ node, depth, selectedChildId, shapeId, onSelectChild }
 
 const styles: Record<string, React.CSSProperties> = {
   panel: {
-    width: 220,
+    width: 241, // Figma UI3: 240 + 1px divider
     background: 'var(--bg-panel)',
     borderRight: '1px solid var(--border)',
     display: 'flex',
     flexDirection: 'column',
     flexShrink: 0,
     overflow: 'hidden',
-    fontFamily: 'system-ui',
     userSelect: 'none',
   },
-  sectionHeader: {
-    padding: '10px 12px 6px',
-    fontSize: 11,
-    fontWeight: 600,
-    color: 'var(--text-secondary)',
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-    borderBottom: '1px solid var(--border)',
-    flexShrink: 0,
+  fileHeader: { height: 65, flexShrink: 0, padding: '8px 8px 8px 12px', borderBottom: '1px solid var(--border)' },
+  fileRow: { display: 'flex', alignItems: 'center', height: 32, gap: 4 },
+  fileName: {
+    background: 'transparent', border: '1px solid transparent', padding: '0 4px', height: 24, cursor: 'pointer',
+    fontSize: 13, lineHeight: '22px', fontWeight: 550, letterSpacing: '-0.032px', color: 'var(--text)',
+    overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', minWidth: 0,
   },
-  list: {
-    flex: 1,
-    overflowY: 'auto',
-    padding: '6px 0',
-    minHeight: 0,
-  },
-  row: {
-    display: 'flex',
-    alignItems: 'center',
-    gap: 6,
-    paddingTop: 0,
-    paddingBottom: 0,
-    paddingRight: 10,
-    fontSize: 12,
-    cursor: 'pointer',
-    height: 28,
-  },
-  chevron: {
-    width: 12,
-    flexShrink: 0,
-    cursor: 'pointer',
-    color: 'var(--text-muted)',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  typeIcon: {
-    flexShrink: 0,
-    opacity: 0.75,
-    width: 16,
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  name: {
-    flex: 1,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-    fontSize: 12,
-  },
+  fileStatus: { padding: '0 4px', color: 'var(--text-secondary)', lineHeight: '16px' },
+  list: { flex: 1, overflowY: 'auto', minHeight: 0, padding: '4px 0 8px' },
+  // Row = 32px hit area with 8px side insets; the visible pill is 24px, r5.
+  row: { height: 32, padding: '4px 8px', cursor: 'default' },
+  pill: { display: 'flex', alignItems: 'center', height: 24, borderRadius: 5, paddingRight: 0 },
+  chevron: { width: 20, height: 24, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', cursor: 'pointer', color: 'var(--text)' },
+  typeIcon: { width: 16, height: 24, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center' },
+  name: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', paddingLeft: 8 },
   renameInput: {
-    flex: 1,
-    background: 'var(--border)',
-    border: '1px solid #6E72F5',
-    borderRadius: 3,
-    color: 'var(--text)',
-    fontSize: 12,
-    padding: '1px 4px',
-    outline: 'none',
-    fontFamily: 'system-ui',
+    flex: 1, minWidth: 0, height: 20, marginLeft: 4, background: 'var(--bg-panel)',
+    border: '1px solid var(--accent)', borderRadius: 2, color: 'var(--text)', padding: '0 3px', outline: 'none',
   },
-  icon: {
-    fontSize: 11,
-    flexShrink: 0,
-    cursor: 'pointer',
-    width: 14,
-    textAlign: 'center',
-  },
-  dropLine: {
-    height: 2,
-    background: 'var(--accent)',
-    margin: '0 8px',
-    borderRadius: 1,
-    pointerEvents: 'none',
-  },
-  badge: {
-    fontSize: 10, color: 'var(--accent-hover)', flexShrink: 0, lineHeight: 1,
-  },
-  empty: {
-    padding: 16,
-    color: 'var(--text-secondary)',
-    fontSize: 13,
-  },
-  // ── Pages ──────────────────────────────────────────────────────────────────
-  pageSection: {
-    borderTop: '1px solid var(--border)',
-    flexShrink: 0,
-    maxHeight: 160,
-    overflowY: 'auto',
-  },
-  pageSectionHeader: {
-    padding: '8px 12px 4px',
-    fontSize: 11,
-    fontWeight: 600,
-    color: 'var(--text-secondary)',
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  },
-  addBtn: {
-    background: 'transparent',
-    border: 'none',
-    color: 'var(--text-secondary)',
-    fontSize: 16,
-    cursor: 'pointer',
-    lineHeight: 1,
-    padding: '0 4px',
-  },
-  pageRow: {
-    display: 'flex',
-    alignItems: 'center',
-    padding: '5px 12px',
-    fontSize: 12,
-    cursor: 'pointer',
-    borderRadius: 4,
-    margin: '1px 4px',
-    gap: 4,
-  },
-  pageName: {
-    flex: 1,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
-  deletePageBtn: {
-    background: 'transparent',
-    border: 'none',
-    color: 'var(--text-secondary)',
-    fontSize: 14,
-    cursor: 'pointer',
-    opacity: 0,
-    padding: '0 2px',
-    lineHeight: 1,
-    flexShrink: 0,
-  },
+  icon: { width: 24, height: 24, flexShrink: 0, cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'var(--text)' },
+  dropLine: { height: 2, background: 'var(--accent)', margin: '0 8px', borderRadius: 1, pointerEvents: 'none' },
+  pageSection: { flexShrink: 0, borderBottom: '1px solid var(--border)', paddingBottom: 8 },
+  pageList: { maxHeight: 200, overflowY: 'auto' },
+  pageRow: { height: 32, padding: '4px 8px', cursor: 'default' },
+  pagePill: { display: 'flex', alignItems: 'center', height: 24, borderRadius: 5, padding: '0 0 0 8px' },
+  pageName: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
 };

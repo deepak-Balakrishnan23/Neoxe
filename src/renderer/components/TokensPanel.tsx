@@ -1,8 +1,11 @@
 import React, { useState } from 'react';
-import { DesignToken, TokenType } from '../../shared/types';
+import { DesignToken, TokenType, Shape } from '../../shared/types';
 import { useDesignStore } from '../store/useDesignStore';
 import { api } from '../ipc/api';
 import { resolveToken, activeTheme, isAlias, exportTokensW3C } from '../../shared/tokens';
+import Icon from './Icon';
+import { ui } from '../ui';
+import { T } from '../theme';
 
 const TYPE_DOT: Record<TokenType, string> = {
   color: '◉', dimension: '↔', number: '#', fontFamily: 'T',
@@ -10,13 +13,13 @@ const TYPE_DOT: Record<TokenType, string> = {
 };
 
 export default function TokensPanel() {
-  const { file, setFile, selectedIds, activePage } = useDesignStore();
+  const { file, setFile, selectedIds, activePage, showToast } = useDesignStore();
   const [adding, setAdding] = useState(false);
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState<TokenType>('color');
-  const [newValue, setNewValue] = useState('#6E72F5');
+  const [newValue, setNewValue] = useState('#0D99FF');
 
-  if (!file) return <div style={styles.empty}>No file open</div>;
+  if (!file) return <div style={ui.empty}>No file open</div>;
 
   const theme = activeTheme(file);
 
@@ -35,16 +38,16 @@ export default function TokensPanel() {
     const value = newType === 'color' ? newValue : (isAlias(newValue) ? newValue : Number(newValue) || newValue);
     const res = await api.addToken(newName, newType, value);
     if (res.ok && res.data) setFile(res.data);
-    setAdding(false); setNewName(''); setNewValue(newType === 'color' ? '#6E72F5' : '0');
+    setAdding(false); setNewName(''); setNewValue(newType === 'color' ? '#0D99FF' : '0');
   };
 
   return (
     <div style={styles.panel}>
       {/* Theme switcher */}
-      <div style={styles.themeBar}>
-        <span style={styles.themeLabel}>Theme</span>
+      <div style={{ ...ui.sectionHeader, borderBottom: `1px solid ${T.border}`, flexShrink: 0 }}>
+        <span style={ui.sectionTitle}>Theme</span>
         <select
-          style={styles.themeSelect}
+          style={{ ...ui.select, width: 128 }}
           value={file.activeThemeId}
           onChange={async e => {
             const res = await api.switchTheme(e.target.value);
@@ -57,8 +60,41 @@ export default function TokensPanel() {
       </div>
 
       <div style={styles.scroll}>
+        <div style={ui.sectionHeader}>
+          <span style={ui.sectionTitle}>Tokens</span>
+          <button className="hover-fill" style={ui.iconBtn} title="Export W3C JSON" onClick={() => exportTokens(file)}>
+            <Icon name="export" size={16} strokeWidth={1} />
+          </button>
+          <button className={adding ? undefined : 'hover-fill'} style={{ ...ui.iconBtn, ...(adding ? styles.btnOn : {}) }}
+            title="Add token" onClick={() => setAdding(!adding)}>
+            <Icon name="plus" size={16} strokeWidth={1} />
+          </button>
+        </div>
+
+        {/* Add token */}
+        {adding && (
+          <div style={styles.addForm}>
+            <input style={ui.input} placeholder="Name (e.g. color.primary)"
+              value={newName} onChange={e => setNewName(e.target.value)} autoFocus
+              onKeyDown={e => e.stopPropagation()} />
+            <select style={ui.select} value={newType}
+              onChange={e => setNewType(e.target.value as TokenType)}>
+              {Object.keys(TYPE_DOT).map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+            <input style={ui.input} placeholder="Value or {alias}"
+              value={newValue} onChange={e => setNewValue(e.target.value)}
+              onKeyDown={e => { if (e.key === 'Enter') addToken(); e.stopPropagation(); }} />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
+              <button style={ui.secondaryBtn} onClick={() => setAdding(false)}>Cancel</button>
+              <button style={ui.primaryBtn} onClick={addToken}>Add</button>
+            </div>
+          </div>
+        )}
+
+        {file.tokens.length === 0 && !adding && <div style={ui.empty}>No tokens yet</div>}
+
         {Object.entries(groups).map(([groupName, tokens]) => (
-          <div key={groupName} style={styles.group}>
+          <div key={groupName}>
             <div style={styles.groupHeader}>{groupName}</div>
             {tokens.map(token => {
               const resolved = resolveToken(token.name, file.tokens, theme);
@@ -74,17 +110,15 @@ export default function TokensPanel() {
                   onApply={async () => {
                     if (!selectedShape) return;
                     const page = activePage()!;
-                    // Determine binding path by token type
-                    let path: string | null = null;
-                    if (token.$type === 'color') {
-                      if (selectedShape.type === 'text') path = 'textStyle.color';
-                      else if (selectedShape.fills.length > 0) path = 'fills.0.color';
-                    } else if (token.$type === 'borderRadius') {
-                      path = 'borderRadius';
+                    const { path, reason } = bindingPathFor(token.$type, selectedShape);
+                    if (!path) {
+                      // Never fail silently — a click that does nothing reads as a broken tool.
+                      showToast(reason ?? `Can't apply a ${token.$type} token to this layer`);
+                      return;
                     }
-                    if (!path) return;
                     const res = await api.bindToken(selectedShape.id, page.id, path, token.name);
                     if (res.ok && res.data) setFile(res.data);
+                    else showToast('Could not apply token');
                   }}
                   onDelete={async () => {
                     const res = await api.deleteToken(token.id);
@@ -96,39 +130,49 @@ export default function TokensPanel() {
           </div>
         ))}
 
-        {/* Add token */}
-        {adding ? (
-          <div style={styles.addForm}>
-            <input style={styles.input} placeholder="name (e.g. color.primary)"
-              value={newName} onChange={e => setNewName(e.target.value)} autoFocus
-              onKeyDown={e => e.stopPropagation()} />
-            <select style={styles.input} value={newType}
-              onChange={e => setNewType(e.target.value as TokenType)}>
-              {Object.keys(TYPE_DOT).map(t => <option key={t} value={t}>{t}</option>)}
-            </select>
-            <input style={styles.input} placeholder="value or {alias}"
-              value={newValue} onChange={e => setNewValue(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter') addToken(); e.stopPropagation(); }} />
-            <div style={{ display: 'flex', gap: 6 }}>
-              <button style={styles.primaryBtn} onClick={addToken}>Add</button>
-              <button style={styles.ghostBtn} onClick={() => setAdding(false)}>Cancel</button>
-            </div>
-          </div>
-        ) : (
-          <button style={styles.addTokenBtn} onClick={() => setAdding(true)}>＋ Add token</button>
-        )}
-
-        {/* Export */}
-        <button style={styles.exportBtn} onClick={() => exportTokens(file)}>⤓ Export W3C JSON</button>
-
-        {selectedShape && (
-          <div style={styles.applyHint}>
-            Click ⊕ on a token to apply it to "{selectedShape.name}"
+        {selectedShape && file.tokens.length > 0 && (
+          <div style={{ ...ui.empty, color: T.textMuted }}>
+            Click a token’s link button to apply it to “{selectedShape.name}”
           </div>
         )}
       </div>
     </div>
   );
+}
+
+// Where a token of each type binds on a given shape. Returning a reason (instead of just
+// null) lets the panel explain why a click did nothing — the old code silently ignored
+// spacing / typography / opacity tokens entirely, and pointed borderRadius at a
+// `Shape.borderRadius` property that does not exist, so the binding was dead data.
+function bindingPathFor(type: TokenType, shape: Shape): { path: string | null; reason?: string } {
+  const isText = shape.type === 'text';
+  switch (type) {
+    case 'color':
+      if (isText) return { path: 'textStyle.color' };
+      if (shape.fills.some(f => f.type === 'solid')) return { path: 'fills.0.color' };
+      if (shape.strokes.length > 0) return { path: 'strokes.0.color' };
+      return { path: null, reason: 'Add a solid fill or stroke first' };
+    case 'borderRadius':
+      // Fans out to all four corners — see setFanOut in shared/tokens.ts.
+      if (shape.type === 'rect' || shape.type === 'frame') return { path: 'cornerRadii' };
+      return { path: null, reason: 'Corner radius applies to frames and rectangles' };
+    case 'spacing':
+      if (shape.autoLayout) return { path: 'autoLayout.spacing' };
+      return { path: null, reason: 'Add auto layout to bind a spacing token' };
+    case 'dimension':
+      if (isText) return { path: 'textStyle.fontSize' };
+      return { path: null, reason: 'Dimension tokens bind to a text layer\'s font size' };
+    case 'fontFamily':
+      if (isText) return { path: 'textStyle.fontFamily' };
+      return { path: null, reason: 'Select a text layer' };
+    case 'fontWeight':
+      if (isText) return { path: 'textStyle.fontWeight' };
+      return { path: null, reason: 'Select a text layer' };
+    case 'opacity':
+      return { path: 'opacity' };
+    case 'number':
+      return { path: null, reason: 'Give the token a specific type to bind it' };
+  }
 }
 
 // ── TokenRow ──────────────────────────────────────────────────────────────────
@@ -144,21 +188,26 @@ function TokenRow({ token, resolved, aliased, shortName, canApply, onApply, onDe
 }) {
   const isColor = token.$type === 'color';
   return (
-    <div style={styles.tokenRow}>
-      {isColor ? (
-        <div style={{ ...styles.swatch, background: String(resolved ?? '#000') }} />
-      ) : (
-        <span style={styles.typeDot}>{TYPE_DOT[token.$type]}</span>
-      )}
-      <span style={styles.tokenName}>{shortName}</span>
-      <span style={styles.tokenValue}>
-        {aliased ? <span style={styles.aliasTag}>{String(token.$value)}</span> : null}
-        {!aliased && String(resolved)}
-      </span>
-      {canApply && (
-        <button style={styles.applyBtn} title="Apply to selection" onClick={onApply}>⊕</button>
-      )}
-      <button style={styles.deleteBtn} title="Delete token" onClick={onDelete}>×</button>
+    <div style={styles.row}>
+      <div className="hover-fill" style={styles.pill}>
+        {isColor ? (
+          <div style={{ ...ui.swatch, background: String(resolved ?? '#000') }} />
+        ) : (
+          <span style={styles.typeDot}>{TYPE_DOT[token.$type]}</span>
+        )}
+        <span style={styles.tokenName}>{shortName}</span>
+        <span style={styles.tokenValue}>
+          {aliased ? <span style={styles.aliasTag}>{String(token.$value)}</span> : String(resolved)}
+        </span>
+        {canApply && (
+          <button style={ui.iconBtn} title="Apply to selection" onClick={onApply}>
+            <Icon name="link" size={16} strokeWidth={1} />
+          </button>
+        )}
+        <button style={styles.rowBtn} title="Delete token" onClick={onDelete}>
+          <Icon name="minus" size={16} strokeWidth={1} />
+        </button>
+      </div>
     </div>
   );
 }
@@ -176,48 +225,20 @@ function exportTokens(file: { tokens: DesignToken[] }) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  panel: { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', fontFamily: 'system-ui' },
-  empty: { padding: 16, color: 'var(--text-secondary)', fontSize: 12 },
-  themeBar: {
-    display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px',
-    borderBottom: '1px solid var(--border)', flexShrink: 0,
-  },
-  themeLabel: { fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' },
-  themeSelect: {
-    flex: 1, background: 'var(--border)', border: '1px solid var(--border-strong)',
-    borderRadius: 4, color: 'var(--text)', fontSize: 12, padding: '3px 6px', cursor: 'pointer', outline: 'none',
-  },
-  scroll: { flex: 1, overflowY: 'auto', padding: '6px 8px' },
-  group: { marginBottom: 10 },
+  panel: { flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  scroll: { flex: 1, overflowY: 'auto' },
+  btnOn: { background: T.accentSoft, color: T.accentTextOnSoft },
   groupHeader: {
-    fontSize: 10, fontWeight: 600, color: 'var(--text-secondary)',
-    textTransform: 'uppercase', letterSpacing: '0.06em', marginBottom: 4, paddingLeft: 2,
+    height: 32, display: 'flex', alignItems: 'center', padding: '0 8px 0 16px',
+    color: T.textSecondary, fontWeight: 550,
   },
-  tokenRow: {
-    display: 'flex', alignItems: 'center', gap: 6, padding: '3px 4px',
-    fontSize: 12, borderRadius: 4,
-  },
-  swatch: { width: 16, height: 16, borderRadius: 3, flexShrink: 0, border: '1px solid var(--border-strong)' },
-  typeDot: { width: 16, textAlign: 'center', color: 'var(--text-secondary)', fontSize: 11, flexShrink: 0 },
-  tokenName: { flex: 1, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  tokenValue: { color: 'var(--text-secondary)', fontSize: 10, fontFamily: 'monospace', flexShrink: 0, maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis' },
-  aliasTag: { color: 'var(--accent-hover)' },
-  applyBtn: { background: 'transparent', border: 'none', color: 'var(--accent-hover)', fontSize: 13, cursor: 'pointer', padding: '0 2px', flexShrink: 0 },
-  deleteBtn: { background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: 13, cursor: 'pointer', padding: '0 2px', flexShrink: 0 },
-  addForm: { display: 'flex', flexDirection: 'column', gap: 6, padding: '8px 4px' },
-  input: {
-    background: 'var(--border)', border: '1px solid var(--border-strong)',
-    borderRadius: 4, color: 'var(--text)', fontSize: 12, padding: '4px 6px', outline: 'none', fontFamily: 'system-ui',
-  },
-  primaryBtn: { background: 'var(--accent)', color: '#fff', border: 'none', borderRadius: 4, padding: '4px 12px', fontSize: 12, cursor: 'pointer' },
-  ghostBtn: { background: 'var(--border)', color: 'var(--text)', border: 'none', borderRadius: 4, padding: '4px 12px', fontSize: 12, cursor: 'pointer' },
-  addTokenBtn: {
-    width: '100%', background: 'var(--border)', border: '1px dashed var(--border-strong)',
-    borderRadius: 6, color: 'var(--text-secondary)', fontSize: 12, padding: '6px', cursor: 'pointer', marginTop: 4,
-  },
-  exportBtn: {
-    width: '100%', background: 'transparent', border: 'none',
-    color: 'var(--text-secondary)', fontSize: 11, padding: '8px', cursor: 'pointer', marginTop: 8,
-  },
-  applyHint: { fontSize: 10, color: 'var(--text-muted)', textAlign: 'center', padding: '4px 8px', lineHeight: 1.5 },
+  // Figma list grammar: 32px row with 8px side inset, 24px r5 pill, content at the 16px gutter.
+  row: { height: 32, padding: '4px 8px' },
+  pill: { display: 'flex', alignItems: 'center', gap: 8, height: 24, borderRadius: T.rMd, padding: '0 0 0 8px' },
+  typeDot: { width: 14, textAlign: 'center', color: T.textSecondary, flexShrink: 0 },
+  tokenName: { flex: 1, minWidth: 0, color: T.text, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  tokenValue: { color: T.textSecondary, fontFamily: T.mono, flexShrink: 0, maxWidth: 80, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  aliasTag: { color: T.accentHover },
+  rowBtn: { ...ui.iconBtn, color: T.textSecondary },
+  addForm: { display: 'flex', flexDirection: 'column', gap: 8, padding: '0 8px 12px 16px' },
 };

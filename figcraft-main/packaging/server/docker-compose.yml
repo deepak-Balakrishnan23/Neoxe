@@ -1,0 +1,30 @@
+# neoxe-server with Docker Compose; setup in docs/server.md ("With Docker Compose"). From this
+# directory, with a TLS reverse proxy on this machine in front of port 47900:
+#
+#   echo NEOXE_SERVER_PUBLIC_URL=wss://neoxe.example.com/ > .env
+#   docker compose up -d --build
+#   docker compose exec neoxe-server neoxe-server --config /etc/neoxe-server/server.toml key
+#
+# .env holds the settings, one NEOXE_SERVER_* variable a line (docs/server.md, "Configuration");
+# upgrades read it again.
+# The image's health check asks the server for /healthz.
+services:
+  neoxe-server:
+    build:
+      context: ../..
+      dockerfile: packaging/server/Dockerfile
+    image: neoxe-server
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Where the proxy's connections come from (the containers' address range), so the limits
+      # per address count the people behind it.
+      NEOXE_SERVER_TRUSTED_PROXY: ${NEOXE_SERVER_TRUSTED_PROXY:-172.16.0.0/12}
+    # Loopback only: ports Docker publishes bypass the firewall, so the proxy is the way in.
+    ports:
+      - "127.0.0.1:47900:47900"
+    volumes:
+      - neoxe-data:/data
+
+volumes:
+  neoxe-data:

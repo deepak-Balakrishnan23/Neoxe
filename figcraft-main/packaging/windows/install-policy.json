@@ -1,0 +1,162 @@
+{
+  "id": "neoxe",
+  "name": "NeoXe",
+  "upgradeCode": "E0F3D491-598E-4E84-AD2C-878428BB659D",
+  "sources": [
+    "neoxe.wxs"
+  ],
+  "icon": "assets/app-icon/neoxe.ico",
+  "localization": [
+    "neoxe.en-us.wxl"
+  ],
+  "extensions": [
+    "UI",
+    "Util"
+  ],
+  "payloads": [
+    "NOTICE",
+    "neoxe-cli.exe",
+    "neoxe.exe"
+  ],
+  "registry": [
+    [
+      "-1",
+      "Software\\Classes\\Neoxe.Image\\shell\\open\\command",
+      "",
+      "\"[#NeoxeExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.svg\\OpenWithProgids",
+      "Neoxe.Image",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.png\\OpenWithProgids",
+      "Neoxe.Image",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.jpg\\OpenWithProgids",
+      "Neoxe.Image",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.jpeg\\OpenWithProgids",
+      "Neoxe.Image",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Neoxe.Sketch\\shell\\open\\command",
+      "",
+      "\"[#NeoxeExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.sketch\\OpenWithProgids",
+      "Neoxe.Sketch",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Neoxe.Design\\shell\\open\\command",
+      "",
+      "\"[#NeoxeExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.fig\\OpenWithProgids",
+      "Neoxe.Design",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\.jam\\OpenWithProgids",
+      "Neoxe.Design",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe",
+      "FriendlyAppName",
+      "NeoXe"
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\shell\\open\\command",
+      "",
+      "\"[#NeoxeExe]\" \"%1\""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".neoxe",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".figcraft",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".svg",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".png",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".jpg",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".jpeg",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".sketch",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".fig",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Classes\\Applications\\neoxe.exe\\SupportedTypes",
+      ".jam",
+      ""
+    ],
+    [
+      "-1",
+      "Software\\Microsoft\\Windows\\CurrentVersion\\App Paths\\neoxe.exe",
+      "",
+      "[#NeoxeExe]"
+    ],
+    [
+      "-1",
+      "Software\\NeoXe",
+      "InstallDir",
+      "[INSTALLFOLDER]"
+    ]
+  ],
+  "mode": "dualScope"
+}

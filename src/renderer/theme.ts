@@ -1,6 +1,6 @@
 // CSS-variable-backed UI tokens. Every color resolves to a CSS custom property,
 // so flipping document[data-theme] re-themes the whole app instantly with no
-// React re-render. Dark + light values are defined in index.html.
+// React re-render. Dark + light values (Figma UI3) are defined in index.html.
 
 export const T = {
   // Surfaces
@@ -26,34 +26,40 @@ export const T = {
   accentHover: 'var(--accent-hover)',
   accentSoft: 'var(--accent-soft)',
   accentSoftHover: 'var(--accent-soft-hover)',
+  accentTextOnSoft: 'var(--accent-text)',
   accentText: '#FFFFFF',
 
-  teal: 'var(--teal)',
   success: 'var(--success)',
   warning: 'var(--warning)',
   danger: 'var(--danger)',
   comment: 'var(--comment)',
 
-  // Radii
-  rSm: 5, rMd: 7, rLg: 10, rXl: 14,
+  // Menus / tooltips (dark in both themes, like Figma)
+  menuBg: 'var(--menu-bg)',
+  menuText: 'var(--menu-text)',
+  menuTextSecondary: 'var(--menu-text-secondary)',
+  menuBorder: 'var(--menu-border)',
+
+  // Radii — Figma radius-small / medium / large
+  rSm: 2, rMd: 5, rLg: 13,
 
   // Elevation
-  shadowPanel: 'var(--shadow-panel)',
   shadowPopover: 'var(--shadow-popover)',
   shadowDialog: 'var(--shadow-dialog)',
   shadowFloat: 'var(--shadow-float)',
 
-  font: '-apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif',
+  font: '"Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif',
   mono: 'ui-monospace, "SF Mono", Menlo, monospace',
 } as const;
 
 // ── Canvas-2D colors (real hex; CSS vars can't be used in canvas fillStyle) ────
 // These are mutated on theme switch so the rAF render loop picks them up.
+// Selection blue is Figma's canvas selection color (#0D99FF) in both themes.
 export const canvasColors = {
-  backdrop: '#0f0f12',
-  accent: '#6E72F5',
-  accentFill: 'rgba(110,114,245,0.07)',
-  accentLine: 'rgba(110,114,245,0.6)',
+  backdrop: '#1e1e1e',
+  accent: '#0D99FF',
+  accentFill: 'rgba(13,153,255,0.08)',
+  accentLine: 'rgba(13,153,255,0.6)',
   handleFill: '#FFFFFF',
 };
 
@@ -63,11 +69,5 @@ export function setThemeMode(mode: ThemeMode) {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = mode;
   }
-  if (mode === 'light') {
-    canvasColors.backdrop = '#E6E6EC';
-    canvasColors.handleFill = '#FFFFFF';
-  } else {
-    canvasColors.backdrop = '#0f0f12';
-    canvasColors.handleFill = '#FFFFFF';
-  }
+  canvasColors.backdrop = mode === 'light' ? '#f5f5f5' : '#1e1e1e';
 }

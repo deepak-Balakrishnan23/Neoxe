@@ -15,10 +15,22 @@ export function aliasTarget(value: string): string | null {
   return m ? m[1] : null;
 }
 
-// Build a fast lookup map of token name → token
+// Build a fast lookup map of token name → token, cached per tokens-array identity. Without
+// the cache, resolveToken rebuilt the whole map on every call AND on every alias-recursion
+// level, making TokensPanel O(n²).
+//
+// CONTRACT: every mutation must hand this module a NEW tokens array. Mutating the existing
+// array in place (push / tokens[i] = …) keeps its identity, so this cache is not invalidated
+// and the edit silently never reaches the shapes bound to the token. DocumentEngine's token
+// mutators all replace the array for exactly this reason.
+const _mapCache = new WeakMap<DesignToken[], Map<string, DesignToken>>();
 function tokenMap(tokens: DesignToken[]): Map<string, DesignToken> {
-  const m = new Map<string, DesignToken>();
-  for (const t of tokens) m.set(t.name, t);
+  let m = _mapCache.get(tokens);
+  if (!m) {
+    m = new Map<string, DesignToken>();
+    for (const t of tokens) m.set(t.name, t);
+    _mapCache.set(tokens, m);
+  }
   return m;
 }
 
@@ -56,19 +68,6 @@ export function resolveToken(
   return raw;
 }
 
-// Resolve ALL tokens to a flat name→value map (for export / display).
-export function resolveAll(
-  tokens: DesignToken[],
-  theme: ThemeSet | null,
-): Record<string, string | number> {
-  const out: Record<string, string | number> = {};
-  for (const t of tokens) {
-    const v = resolveToken(t.name, tokens, theme);
-    if (v !== null) out[t.name] = v;
-  }
-  return out;
-}
-
 // Get the active theme object from a file (or null for default).
 export function activeTheme(file: DesignFile): ThemeSet | null {
   if (file.activeThemeId === 'default') return null;
@@ -98,8 +97,39 @@ export function applyTokensToFile(file: DesignFile): boolean {
   return changed;
 }
 
-// Set a value at a dotted/indexed path: "fills.0.color", "textStyle.fontSize", "width"
+// Optional Shape properties that legitimately may be absent but are safe for a token to
+// create. Everything else must already exist (see the guard in setLeaf).
+const CREATABLE_PATHS = new Set(['autoLayout.spacing']);
+
+// Fan-out paths: one binding writes several concrete properties. A radius token means "all
+// four corners", a padding token means "all four sides" — expressing them as four separate
+// bindings would make the UI unusable.
+function setFanOut(shape: any, path: string, value: string | number): boolean | null {
+  if (path === 'cornerRadii') {
+    const n = Number(value);
+    if (!Number.isFinite(n)) return false;
+    const cur = shape.cornerRadii;
+    if (cur && cur.tl === n && cur.tr === n && cur.br === n && cur.bl === n) return false;
+    shape.cornerRadii = { tl: n, tr: n, br: n, bl: n };
+    return true;
+  }
+  if (path === 'autoLayout.padding') {
+    const n = Number(value);
+    if (!Number.isFinite(n) || !shape.autoLayout) return false;
+    const p = shape.autoLayout.padding;
+    if (p && p.top === n && p.right === n && p.bottom === n && p.left === n) return false;
+    shape.autoLayout.padding = { top: n, right: n, bottom: n, left: n };
+    return true;
+  }
+  return null; // not a fan-out path
+}
+
+// Set a value at a dotted/indexed path: "fills.0.color", "textStyle.fontSize", "width".
+// Also understands the fan-out paths above.
 function setByPath(obj: any, path: string, value: string | number): boolean {
+  const fan = setFanOut(obj, path, value);
+  if (fan !== null) return fan;
+
   const parts = path.split('.');
   let cur = obj;
   for (let i = 0; i < parts.length - 1; i++) {
@@ -108,6 +138,10 @@ function setByPath(obj: any, path: string, value: string | number): boolean {
     cur = cur[key];
   }
   const last = parts[parts.length - 1];
+  // Only overwrite a property the target ALREADY has (or one explicitly marked creatable).
+  // Otherwise a binding like "fills.0.color" would inject a stray `color` onto a gradient
+  // fill (which has `stops`, not `color`), silently corrupting it.
+  if (!(last in cur) && !CREATABLE_PATHS.has(path)) return false;
   if (cur[last] === value) return false;
   cur[last] = value;
   return true;

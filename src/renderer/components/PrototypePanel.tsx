@@ -5,6 +5,9 @@ import { api } from '../ipc/api';
 import { generatePrototypeHtml } from '../../shared/prototype';
 import { exportTextFile } from '../io/fileIO';
 import Icon from './Icon';
+import { ui } from '../ui';
+import { T } from '../theme';
+import { presentPrototype } from '../actions';
 
 // Whole-flow prototype controls: pick the start screen, see every connection in one
 // place, and export/present. Arrows are drawn directly on the canvas (prototype mode).
@@ -21,7 +24,8 @@ export default function PrototypePanel() {
     const s = page.objects[id];
     if (!s) return;
     for (const it of (s.interactions ?? [])) {
-      if (it.action === 'navigate' && it.targetFrameId) links.push({ source: s, it });
+      // Overlays are connections too — a modal/menu link belongs in this list.
+      if ((it.action === 'navigate' || it.action === 'overlay') && it.targetFrameId) links.push({ source: s, it });
     }
     s.childIds.forEach(walk);
   };
@@ -38,105 +42,89 @@ export default function PrototypePanel() {
     if (res.ok && res.data) setFile(res.data);
   };
 
-  const present = () => {
-    const html = generatePrototypeHtml(file, page);
-    const url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
-    window.open(url, '_blank');
-  };
-
+  // Only top-level FRAMES become screens (Figma model — content outside any frame can't
+  // be presented). With none, generatePrototypeHtml silently returns an empty shell, which
+  // reads as "the export is broken" rather than "there's nothing to export yet". Present
+  // goes through the shared presentPrototype() (same guard); export is guarded here.
   const exportHtml = async () => {
+    if (frames.length === 0) { showToast('Add a frame before exporting — content outside a frame can’t be shown'); return; }
     const res = await exportTextFile({
       content: generatePrototypeHtml(file, page),
       suggestedName: file.name || 'prototype',
       extension: 'html', description: 'HTML Prototype', mime: 'text/html',
     });
     if (res.saved) showToast('Prototype exported');
-    else if (res.unsupported) showToast('Saving not supported in this browser');
+    // cancelled → no toast
   };
 
   return (
     <div style={s.panel}>
-      <div style={s.section}>
-        <div style={s.label}>Start screen</div>
-        <select style={s.select} value={file.prototypeStartFrameId ?? frames[0]?.id ?? ''}
-          onChange={e => setStart(e.target.value)}>
-          {frames.length === 0 && <option value="">No frames</option>}
-          {frames.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
-        </select>
+      <div style={ui.section}>
+        <div style={ui.sectionHeader}><span style={ui.sectionTitle}>Start screen</span></div>
+        <div style={ui.rowFirst}>
+          <select style={{ ...ui.select, flex: 1 }} value={file.prototypeStartFrameId ?? frames[0]?.id ?? ''}
+            onChange={e => setStart(e.target.value)}>
+            {frames.length === 0 && <option value="">No frames</option>}
+            {frames.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
+          </select>
+        </div>
       </div>
 
-      <div style={s.section}>
-        <div style={s.label}>Connections ({links.length})</div>
+      <div style={ui.section}>
+        <div style={ui.sectionHeader}>
+          <span style={ui.sectionTitle}>Connections</span>
+          <span style={s.count}>{links.length}</span>
+        </div>
         {links.length === 0 ? (
           <div style={s.empty}>
-            No connections yet. Drag the <span style={s.inlineDot}>◗</span> handle from a selected layer
-            onto a frame to link them — or add one from the Design tab.
+            No connections yet. Hover a frame's edge or corner to reveal its <span style={s.inlineDot}>⊕</span> connect
+            handle, then drag it onto another frame to link them — or select a layer and add an interaction below.
           </div>
         ) : (
-          <div style={s.list}>
-            {links.map(({ source, it }) => {
-              const target = it.targetFrameId ? page.objects[it.targetFrameId] : null;
-              return (
-                <div key={source.id + it.id} style={s.row} onClick={() => setSelectedIds([source.id])} title="Select source layer">
-                  <div style={s.rowMain}>
-                    <span style={s.src}>{source.name}</span>
-                    <Icon name="chevron-right" size={12} />
-                    <span style={s.dst}>{target?.name ?? '—'}</span>
-                  </div>
-                  <div style={s.rowMeta}>
-                    <span style={s.badge}>{it.trigger}</span>
-                    <span style={s.badge}>{it.transition}</span>
-                    <button style={s.del} title="Remove connection"
-                      onClick={e => { e.stopPropagation(); removeLink(source, it.id); }}>×</button>
-                  </div>
+          links.map(({ source, it }) => {
+            const target = it.targetFrameId ? page.objects[it.targetFrameId] : null;
+            return (
+              <div key={source.id + it.id} style={s.row} onClick={() => setSelectedIds([source.id])}
+                title={`Select source layer · ${it.trigger} · ${it.transition}`}>
+                <div className="hover-fill" style={s.pill}>
+                  <span style={s.src}>{source.name}</span>
+                  <Icon name="chevron-right" size={16} strokeWidth={1} color={T.textSecondary} />
+                  <span style={s.dst}>{target?.name ?? '—'}</span>
+                  <span style={s.meta}>{it.trigger}</span>
+                  <button style={s.del} title="Remove connection"
+                    onClick={e => { e.stopPropagation(); removeLink(source, it.id); }}>
+                    <Icon name="minus" size={16} strokeWidth={1} />
+                  </button>
                 </div>
-              );
-            })}
-          </div>
+              </div>
+            );
+          })
         )}
       </div>
 
       <div style={s.actions}>
-        <button style={s.present} onClick={present}><Icon name="play" size={13} /> Present</button>
-        <button style={s.export} onClick={exportHtml}><Icon name="export" size={13} color="#fff" /> Export HTML</button>
+        <button className="hover-fill" style={{ ...ui.secondaryBtn, flex: 1 }} onClick={presentPrototype}>
+          <Icon name="play" size={16} /> Present
+        </button>
+        <button style={{ ...ui.primaryBtn, flex: 1 }} onClick={exportHtml}>
+          <Icon name="export" size={16} /> Export HTML
+        </button>
       </div>
     </div>
   );
 }
 
 const s: Record<string, React.CSSProperties> = {
-  panel: { display: 'flex', flexDirection: 'column', gap: 14, padding: 14, overflowY: 'auto' },
-  section: { display: 'flex', flexDirection: 'column', gap: 7 },
-  label: { fontSize: 10, fontWeight: 600, color: 'var(--text-secondary)', letterSpacing: '0.06em', textTransform: 'uppercase' },
-  select: {
-    background: 'var(--bg-inset)', border: '1px solid var(--border)', borderRadius: 6,
-    color: 'var(--text)', fontSize: 12, padding: '7px 8px', outline: 'none', cursor: 'pointer',
-  },
-  empty: { fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.5, background: 'var(--border)', borderRadius: 6, padding: '10px' },
-  inlineDot: { color: 'var(--accent)', fontWeight: 700 },
-  list: { display: 'flex', flexDirection: 'column', gap: 6 },
-  row: {
-    display: 'flex', flexDirection: 'column', gap: 6, background: 'var(--row-hover)',
-    borderRadius: 6, padding: '8px 9px', cursor: 'pointer',
-  },
-  rowMain: { display: 'flex', alignItems: 'center', gap: 6, color: 'var(--text)', fontSize: 12 },
-  src: { fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 110 },
-  dst: { color: 'var(--text-secondary)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 110 },
-  rowMeta: { display: 'flex', alignItems: 'center', gap: 6 },
-  badge: {
-    fontSize: 10, color: 'var(--text-secondary)', background: 'var(--bg-inset)',
-    borderRadius: 4, padding: '2px 6px', textTransform: 'capitalize',
-  },
-  del: { marginLeft: 'auto', background: 'transparent', border: 'none', color: 'var(--text-secondary)', fontSize: 15, cursor: 'pointer', lineHeight: 1 },
-  actions: { display: 'flex', gap: 8, marginTop: 4 },
-  present: {
-    flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-    background: 'var(--bg-elevated)', border: '1px solid var(--border)', borderRadius: 6,
-    color: 'var(--text)', fontSize: 12, padding: '8px', cursor: 'pointer', fontWeight: 500,
-  },
-  export: {
-    flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
-    background: 'var(--accent)', border: 'none', borderRadius: 6,
-    color: '#fff', fontSize: 12, padding: '8px', cursor: 'pointer', fontWeight: 600,
-  },
+  panel: { display: 'flex', flexDirection: 'column', overflowY: 'auto' },
+  count: { color: T.textSecondary, padding: '0 8px' },
+  empty: { ...ui.empty, lineHeight: '16px' },
+  inlineDot: { color: T.accent, fontWeight: 550 },
+  // Figma list grammar: 32px row, 8px side inset, 24px r5 pill, text at the 16px gutter.
+  row: { height: 32, padding: '4px 8px', cursor: 'pointer' },
+  pill: { display: 'flex', alignItems: 'center', gap: 4, height: 24, borderRadius: T.rMd, padding: '0 0 0 8px' },
+  src: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: T.text },
+  dst: { flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: T.textSecondary },
+  meta: { color: T.textSecondary, textTransform: 'capitalize', flexShrink: 0 },
+  del: { ...ui.iconBtn, color: T.textSecondary },
+  actions: { display: 'flex', gap: 8, padding: '12px 8px 12px 16px' },
 };

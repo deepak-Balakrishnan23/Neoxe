@@ -36,17 +36,30 @@ export function generatePrototypeHtml(file: DesignFile, page: Page): string {
 
     // Collect interactive shapes in this frame's subtree → hotspots (one per interaction)
     const hotspots: string[] = [];
+    const walked = new Set<string>();
     const walk = (id: string) => {
+      if (walked.has(id)) return;
       const s = page.objects[id];
       if (!s) return;
+      walked.add(id);
       for (const it of (s.interactions ?? [])) {
         let attrs: string | null = null;
-        if (it.action === 'navigate' && it.targetFrameId) {
+        // Navigate targets must still exist as top-level frames — a deleted/moved target
+        // would otherwise emit a dead hotspot into the export.
+        if (it.action === 'navigate' && it.targetFrameId && frameIds.includes(it.targetFrameId)) {
           attrs = `data-action="navigate" data-target="${it.targetFrameId}" title="→ ${escapeAttr(page.objects[it.targetFrameId]?.name ?? 'frame')}"`;
         } else if (it.action === 'back') {
           attrs = `data-action="back" title="← Back"`;
-        } else if (it.action === 'url' && it.url) {
-          attrs = `data-action="url" data-href="${escapeAttr(it.url)}" title="↗ ${escapeAttr(it.url)}"`;
+        } else if (it.action === 'url' && it.url && /^https?:\/\//i.test(it.url.trim())) {
+          // Only http(s) — a javascript:/data: URL here would execute in the exported
+          // prototype when the hotspot is clicked.
+          attrs = `data-action="url" data-href="${escapeAttr(it.url.trim())}" title="↗ ${escapeAttr(it.url.trim())}"`;
+        } else if (it.action === 'overlay' && it.targetFrameId && frameIds.includes(it.targetFrameId)) {
+          // Overlay: the target frame is shown floating above the current screen with a
+          // scrim behind it — modals, menus, sheets.
+          attrs = `data-action="overlay" data-target="${it.targetFrameId}" title="⧉ ${escapeAttr(page.objects[it.targetFrameId]?.name ?? 'frame')}"`;
+        } else if (it.action === 'close-overlay') {
+          attrs = `data-action="close-overlay" title="✕ Close overlay"`;
         }
         if (!attrs) continue;
         const left = s.selrect.x - frame.x;
@@ -58,7 +71,21 @@ export function generatePrototypeHtml(file: DesignFile, page: Page): string {
       }
       s.childIds.forEach(walk);
     };
-    frame.childIds.forEach(walk);
+    // Walk the frame ITSELF, not just its children: dragging a connection from a whole
+    // frame (Figma's frame→frame flow, e.g. Frame 1 → 2 → 3) stores the interaction on
+    // the frame. Starting the walk at frame.childIds skipped those, so the whole chain
+    // produced zero hotspots — Present showed screen 1 and every click did nothing. A
+    // frame-level navigate becomes a full-screen hotspot (left/top = 0, frame-sized).
+    walk(frame.id);
+    // Also process loose top-level shapes that sit inside this frame (see frameToHtml):
+    // their interactions must become hotspots too, or a connection dragged from a shape
+    // that isn't a true child of the frame would render but never be clickable.
+    for (const id of page.childIds) {
+      const s = page.objects[id];
+      if (!s || s.type === 'frame' || walked.has(id)) continue;
+      const scx = s.x + s.width / 2, scy = s.y + s.height / 2;
+      if (scx >= frame.x && scx <= frame.x + frame.width && scy >= frame.y && scy <= frame.y + frame.height) walk(id);
+    }
 
     return `<div class="screen" id="screen-${frame.id}" data-w="${frame.width}" data-h="${frame.height}">
       <div class="screen-inner" style="width:${frame.width}px;height:${frame.height}px">
@@ -70,7 +97,10 @@ export function generatePrototypeHtml(file: DesignFile, page: Page): string {
   }).join('\n');
 
   const protoId = `proto-${file.id}`;
-  return wrapHtml(file.name, screensHtml, JSON.stringify(screens), JSON.stringify(startId), JSON.stringify(protoId));
+  // Escape `<` inside the embedded JSON: a document string containing "</script>" would
+  // otherwise terminate the inline <script> block and inject markup into the export.
+  const embed = (v: unknown) => JSON.stringify(v).replace(/</g, '\\u003c');
+  return wrapHtml(file.name, screensHtml, embed(screens), embed(startId), embed(protoId));
 }
 
 // ── HTML shell with embedded nav + comment runtime ────────────────────────────
@@ -105,6 +135,23 @@ function wrapHtml(title: string, screensHtml: string, screensJson: string, start
   .screen.anim-slide-up { animation:slideU .32s cubic-bezier(.2,.7,.2,1); }
   @keyframes slideU { from{transform:translateY(48px);opacity:.3} to{transform:translateY(0);opacity:1} }
 
+  /* overlays — a target frame floated above the current screen, with a scrim behind it.
+     Modals, menus and sheets are all this one primitive. */
+  #overlayHost { position:fixed; inset:0; z-index:60; display:none; }
+  #overlayHost.active { display:block; }
+  #overlayScrim { position:absolute; inset:0; background:rgba(9,9,16,.55); }
+  .overlay-box { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%); }
+  .overlay-inner { position:relative; transform-origin:center center; background:#fff;
+    box-shadow:0 24px 80px rgba(0,0,0,.5); }
+  .overlay-box.anim-dissolve { animation:ovFade .2s ease; }
+  @keyframes ovFade { from{opacity:0} to{opacity:1} }
+  .overlay-box.anim-slide-up { animation:ovUp .26s cubic-bezier(.2,.7,.2,1); }
+  @keyframes ovUp { from{opacity:0;transform:translate(-50%,calc(-50% + 32px))} to{opacity:1;transform:translate(-50%,-50%)} }
+  .overlay-box.anim-slide-left { animation:ovLeft .26s cubic-bezier(.2,.7,.2,1); }
+  @keyframes ovLeft { from{opacity:0;transform:translate(calc(-50% + 32px),-50%)} to{opacity:1;transform:translate(-50%,-50%)} }
+  .overlay-box.anim-slide-right { animation:ovRight .26s cubic-bezier(.2,.7,.2,1); }
+  @keyframes ovRight { from{opacity:0;transform:translate(calc(-50% - 32px),-50%)} to{opacity:1;transform:translate(-50%,-50%)} }
+
   /* toolbar */
   #toolbar { position:fixed; bottom:18px; left:50%; transform:translateX(-50%); z-index:100;
     display:flex; gap:4px; background:rgba(24,24,37,.92); backdrop-filter:blur(10px);
@@ -120,12 +167,18 @@ function wrapHtml(title: string, screensHtml: string, screensJson: string, start
 
   /* comments */
   body.comment-mode .screen-inner { cursor:crosshair; }
+  /* The comment layer OVERLAYS the whole screen (above hotspots, z 15 > 5). It ignores the
+     mouse in normal mode (pointer-events:none) so hotspots stay clickable, and becomes the
+     click target in comment mode — full-screen hotspots can no longer swallow the click.
+     Pins/popups opt back in so they're clickable in either mode. */
+  .comment-layer { position:absolute; inset:0; z-index:15; pointer-events:none; }
+  body.comment-mode .comment-layer { pointer-events:auto; cursor:crosshair; }
   .comment-pin { position:absolute; width:26px; height:26px; border-radius:50% 50% 50% 2px;
     background:#f5c542; border:2px solid #fff; box-shadow:0 2px 8px rgba(0,0,0,.35); z-index:20;
     transform:translate(-4px,-26px); cursor:pointer; display:flex; align-items:center; justify-content:center;
-    font-size:11px; font-weight:700; color:#1a1a2e; }
+    font-size:11px; font-weight:700; color:#1a1a2e; pointer-events:auto; }
   .comment-pop { position:absolute; z-index:30; width:240px; background:#1e1e2e; border:1px solid rgba(255,255,255,.15);
-    border-radius:10px; padding:10px; box-shadow:0 8px 28px rgba(0,0,0,.5); transform:translate(8px,-8px); }
+    border-radius:10px; padding:10px; box-shadow:0 8px 28px rgba(0,0,0,.5); transform:translate(8px,-8px); pointer-events:auto; }
   .comment-pop textarea { width:100%; height:64px; background:rgba(255,255,255,.07); border:1px solid rgba(255,255,255,.12);
     border-radius:6px; color:#cdd6f4; font-family:inherit; font-size:13px; padding:6px; resize:none; outline:none; }
   .comment-pop .meta { font-size:11px; color:#9399b2; margin-bottom:6px; }
@@ -143,6 +196,8 @@ function wrapHtml(title: string, screensHtml: string, screensJson: string, start
   <div id="stage">
     ${screensHtml}
   </div>
+
+  <div id="overlayHost"><div id="overlayScrim"></div></div>
 
   <div id="toolbar">
     <button class="tb" id="backBtn" title="Back (←)">‹</button>
@@ -191,7 +246,13 @@ function wrapHtml(title: string, screensHtml: string, screensJson: string, start
     curScale = Math.min(1, availW/W, availH/H);
     inner.style.transform = 'translate(-50%,-50%) scale('+curScale+')';
   }
-  window.addEventListener('resize', fit);
+  window.addEventListener('resize', function(){
+    fit();
+    overlayStack.forEach(function(box){
+      var sc = SCREENS.find(function(s){ return s.id === box.getAttribute('data-screen'); });
+      if(sc) fitOverlayBox(box, sc.width, sc.height);
+    });
+  });
 
   var ANIMS = ['anim-dissolve','anim-slide-left','anim-slide-right','anim-slide-up'];
   function show(id, transition){
@@ -217,21 +278,86 @@ function wrapHtml(title: string, screensHtml: string, screensJson: string, start
   function goBack(){ if(!backStack.length) return; fwdStack.push(current); show(backStack.pop(), 'dissolve'); }
   function goForward(){ if(!fwdStack.length) return; backStack.push(current); show(fwdStack.pop(), 'dissolve'); }
 
-  // Hotspots — click or hover, navigate / back / url
+  // ── Overlays ──────────────────────────────────────────────
+  // An overlay clones the target screen's content into a floating box above the current
+  // screen. Cloning (rather than moving the screen element) keeps a frame usable both as a
+  // full screen and as an overlay, and lets overlays stack.
+  var overlayStack = [];
+  function fitOverlayBox(box, w, h){
+    var inner = box.querySelector('.overlay-inner');
+    var stage = document.getElementById('stage');
+    var s = Math.min(1, (stage.clientWidth - 64)/w, (stage.clientHeight - 120)/h);
+    inner.style.width = w + 'px';
+    inner.style.height = h + 'px';
+    inner.style.transform = 'scale(' + s + ')';
+    box.style.width = (w * s) + 'px';
+    box.style.height = (h * s) + 'px';
+    inner.style.position = 'absolute';
+    inner.style.left = '50%'; inner.style.top = '50%';
+    inner.style.transform = 'translate(-50%,-50%) scale(' + s + ')';
+  }
+  function openOverlay(id, transition){
+    var src = document.querySelector('#screen-' + id + ' .screen-inner');
+    if(!src) return;
+    var sc = SCREENS.find(function(s){ return s.id === id; });
+    if(!sc) return;
+    var clone = src.cloneNode(true);
+    clone.className = 'overlay-inner';
+    // The comment layer belongs to the screen, not to the overlay copy.
+    var cl = clone.querySelector('.comment-layer');
+    if(cl) cl.remove();
+    var box = document.createElement('div');
+    box.className = 'overlay-box';
+    box.setAttribute('data-screen', id);
+    box.appendChild(clone);
+    var host = document.getElementById('overlayHost');
+    host.appendChild(box);
+    overlayStack.push(box);
+    host.classList.add('active');
+    fitOverlayBox(box, sc.width, sc.height);
+    if(transition && transition !== 'none'){
+      var t = (transition === 'smart') ? 'dissolve' : transition;
+      void box.offsetWidth;
+      box.classList.add('anim-' + t);
+    }
+  }
+  function closeOverlay(){
+    var box = overlayStack.pop();
+    if(box) box.remove();
+    if(!overlayStack.length) document.getElementById('overlayHost').classList.remove('active');
+  }
+  function closeAllOverlays(){ while(overlayStack.length) closeOverlay(); }
+  document.getElementById('overlayScrim').addEventListener('click', function(){ if(!commentMode) closeOverlay(); });
+
+  // Hotspots — click or hover: navigate / back / url / overlay / close-overlay.
   function act(h){
     var a = h.getAttribute('data-action');
-    if(a === 'navigate') navigate(h.getAttribute('data-target'), h.getAttribute('data-transition'));
-    else if(a === 'back') goBack();
-    else if(a === 'url'){ var u = h.getAttribute('data-href'); if(u) window.open(u, '_blank'); }
+    if(a === 'navigate'){ closeAllOverlays(); navigate(h.getAttribute('data-target'), h.getAttribute('data-transition')); }
+    else if(a === 'back'){ if(overlayStack.length) closeOverlay(); else goBack(); }
+    else if(a === 'url'){ var u = h.getAttribute('data-href'); if(u && /^https?:\\/\\//i.test(u)) window.open(u, '_blank', 'noopener'); }
+    else if(a === 'overlay') openOverlay(h.getAttribute('data-target'), h.getAttribute('data-transition'));
+    else if(a === 'close-overlay') closeOverlay();
   }
-  document.querySelectorAll('.hotspot').forEach(function(h){
-    var trigger = h.getAttribute('data-trigger') || 'click';
-    h.addEventListener(trigger === 'hover' ? 'mouseenter' : 'click', function(e){
-      e.stopPropagation();
-      if(commentMode) return;
-      act(h);
-    });
-  });
+  // Delegated so hotspots inside a CLONED overlay work too (a clone carries no listeners).
+  function hotspotAt(e){
+    var t = e.target;
+    return (t && t.classList && t.classList.contains('hotspot')) ? t : null;
+  }
+  document.addEventListener('click', function(e){
+    // In comment mode the click belongs to the comment layer — bail BEFORE stopping
+    // propagation, or a full-screen hotspot blocks comments everywhere on its screen.
+    if(commentMode) return;
+    var h = hotspotAt(e);
+    if(!h || (h.getAttribute('data-trigger') || 'click') !== 'click') return;
+    e.stopPropagation();
+    act(h);
+  }, true);
+  document.addEventListener('mouseover', function(e){
+    if(commentMode) return;
+    var h = hotspotAt(e);
+    if(!h || h.getAttribute('data-trigger') !== 'hover') return;
+    act(h);
+  }, true);
 
   document.getElementById('backBtn').onclick = goBack;
   document.getElementById('fwdBtn').onclick = goForward;
@@ -245,7 +371,7 @@ function wrapHtml(title: string, screensHtml: string, screensJson: string, start
     else if(e.key==='h'||e.key==='H') { backStack=[]; fwdStack=[]; show(START,'dissolve'); }
     else if(e.key==='f'||e.key==='F') document.getElementById('hotspotBtn').click();
     else if(e.key==='c'||e.key==='C') toggleComment();
-    else if(e.key==='Escape') closePop();
+    else if(e.key==='Escape'){ if(overlayStack.length) closeOverlay(); else closePop(); }
   });
 
   // ── Comments ──────────────────────────────────────────────
@@ -257,10 +383,15 @@ function wrapHtml(title: string, screensHtml: string, screensJson: string, start
     closePop();
   }
 
+  // Click the layer itself: it overlays the full screen (inset:0), so its rect matches the
+  // scaled screen exactly — dividing by curScale recovers frame-local pin coordinates.
+  // (The old handler listened on the parent and measured against an UNSTYLED zero-size
+  // layer div sitting below the content, so every pin landed at the wrong spot.)
   document.querySelectorAll('.comment-layer').forEach(function(layer){
-    layer.parentElement.addEventListener('click', function(e){
+    layer.addEventListener('click', function(e){
       if(!commentMode) return;
       if(e.target.classList.contains('comment-pin')) return;
+      if(e.target.closest('.comment-pop')) return; // typing in the editor, not placing
       e.stopPropagation();
       var rect = layer.getBoundingClientRect();
       var x = (e.clientX - rect.left) / curScale;

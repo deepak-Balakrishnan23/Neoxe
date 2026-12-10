@@ -8,86 +8,115 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@100..900&display=swap" rel="stylesheet" />
     <style>
+      /* Tokens mirror Figma UI3 (values read from figma.com's computed --color-* / --elevation-*
+         variables, Oct 2026). Names stay NeoXe's so every component re-themes from here. */
       /* ── Dark theme (default) ───────────────────────────────────────── */
       :root, :root[data-theme="dark"] {
-        --bg-app: #141417;
-        --bg-panel: #1b1b1f;
-        --bg-canvas: #0f0f12;
-        --bg-elevated: #26262d;
-        --bg-elevated-2: #30303a;
-        --bg-inset: #0c0c0f;
-        --border: rgba(255,255,255,0.07);
-        --border-strong: rgba(255,255,255,0.13);
-        --text: #ECECEF;
-        --text-secondary: #9B9BA6;
-        --text-muted: #63636E;
-        --text-faint: #45454E;
-        --accent: #6E72F5;
-        --accent-hover: #8084FF;
-        --accent-soft: rgba(110,114,245,0.16);
-        --accent-soft-hover: rgba(110,114,245,0.26);
-        --teal: #00D1B8;
-        --success: #2DD4A7;
-        --warning: #F5A91B;
-        --danger: #FF4D7D;
-        --comment: #F5C542;
-        --shadow-panel: 0 1px 0 rgba(255,255,255,0.03) inset;
-        --shadow-popover: 0 12px 40px rgba(0,0,0,0.55), 0 0 0 1px rgba(255,255,255,0.06);
-        --shadow-dialog: 0 24px 64px rgba(0,0,0,0.6), 0 0 0 1px rgba(255,255,255,0.07);
-        --shadow-float: 0 8px 32px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.08);
-        --scroll-thumb: rgba(255,255,255,0.10);
-        --scroll-thumb-hover: rgba(255,255,255,0.18);
-        --row-hover: rgba(255,255,255,0.04);
+        --bg-app: #2c2c2c;              /* color-bg */
+        --bg-panel: #2c2c2c;            /* color-bg */
+        --bg-canvas: #1e1e1e;           /* fsCanvasDefaultFill */
+        --bg-elevated: #383838;         /* color-bg-secondary / hover */
+        --bg-elevated-2: #444444;       /* color-bg-tertiary / pressed */
+        --bg-inset: #383838;            /* input fill = color-bg-secondary */
+        --border: #444444;              /* color-border */
+        --border-strong: #ffffff1a;     /* color-bordertranslucent */
+        --text: #ffffff;
+        --text-secondary: #ffffffb2;
+        --text-muted: #ffffff66;        /* color-text-tertiary */
+        --text-faint: #ffffff66;        /* color-text-disabled */
+        --accent: #0c8ce9;              /* color-bg-brand */
+        --accent-hover: #0a6dc2;        /* color-bg-brand-hover */
+        --accent-soft: #394360;         /* color-bg-selected */
+        --accent-soft-hover: #4a5878;   /* color-bg-selected-hover */
+        --accent-soft-2: #32394d;       /* color-bg-selected-secondary */
+        --accent-text: #7cc4f8;         /* color-text-brand / text-selected */
+        --component: #8a38f5;
+        --component-text: #d1a8ff;
+        --teal: #0087a8;
+        --success: #198f51;
+        --warning: #f3c11b;
+        --danger: #e03e1a;
+        --danger-text: #fca397;
+        --comment: #f3c11b;
+        --canvas-label: #ffffffb2;      /* fsTextOnDarkCanvasSecondary */
+        /* Menus + tooltips are dark in both themes (color-bg-menu / tooltip). */
+        --menu-bg: #1e1e1e;
+        --menu-text: #ffffff;
+        --menu-text-secondary: #ffffffb2;
+        --menu-border: #383838;
+        --menu-hover: #0c8ce9;          /* color-bg-menu-selected */
+        --shadow-panel: none;
+        --shadow-float: 0px 1px 3px 0px #00000080, inset 0px 0px .5px 0px #ffffff4d, 0px 3px 8px 0px #00000059, inset 0px .5px 0px 0px #ffffff14;   /* elevation-200 */
+        --shadow-popover: 0px 2px 5px 0px #00000059, inset 0px 0px .5px 0px #ffffff59, 0px 10px 16px 0px #00000059, inset 0px .5px 0px 0px #ffffff14; /* elevation-400 */
+        --shadow-dialog: 0px 3px 5px 0px #00000059, inset 0px 0px .5px 0px #ffffff59, 0px 10px 24px 0px #00000073, inset 0px .5px 0px 0px #ffffff14;  /* elevation-500 */
+        --scroll-thumb: #ffffff33;
+        --scroll-thumb-hover: #ffffff4d;
+        --row-hover: transparent;       /* Figma layer rows have no hover fill */
       }
 
       /* ── Light theme ────────────────────────────────────────────────── */
       :root[data-theme="light"] {
-        --bg-app: #FFFFFF;
-        --bg-panel: #F7F8FA;
-        --bg-canvas: #E6E6EC;
-        --bg-elevated: #ECEDF1;
-        --bg-elevated-2: #E0E2E8;
-        --bg-inset: #F0F1F4;
-        --border: rgba(0,0,0,0.09);
-        --border-strong: rgba(0,0,0,0.16);
-        --text: #1A1A20;
-        --text-secondary: #5C5C68;
-        --text-muted: #8C8C98;
-        --text-faint: #B0B0BA;
-        --accent: #5B5FE0;
-        --accent-hover: #4B4FD0;
-        --accent-soft: rgba(91,95,224,0.12);
-        --accent-soft-hover: rgba(91,95,224,0.2);
-        --teal: #00A896;
-        --success: #1FA87E;
-        --warning: #D98A0B;
-        --danger: #E03365;
-        --comment: #E0A800;
+        --bg-app: #ffffff;
+        --bg-panel: #ffffff;
+        --bg-canvas: #f5f5f5;
+        --bg-elevated: #f5f5f5;
+        --bg-elevated-2: #e6e6e6;
+        --bg-inset: #f5f5f5;
+        --border: #e6e6e6;
+        --border-strong: #0000001a;
+        --text: #000000e5;
+        --text-secondary: #00000080;
+        --text-muted: #0000004d;
+        --text-faint: #0000004d;
+        --accent: #0d99ff;
+        --accent-hover: #007be5;
+        --accent-soft: #e5f4ff;
+        --accent-soft-hover: #bde3ff;
+        --accent-soft-2: #f2f9ff;
+        --accent-text: #007be5;
+        --component: #9747ff;
+        --component-text: #8638e5;
+        --teal: #0087a8;
+        --success: #14ae5c;
+        --warning: #ffcd29;
+        --danger: #f24822;
+        --danger-text: #dc3412;
+        --comment: #ffcd29;
+        --canvas-label: #00000080;
+        --menu-bg: #1e1e1e;
+        --menu-text: #ffffff;
+        --menu-text-secondary: #ffffffb2;
+        --menu-border: #383838;
+        --menu-hover: #0d99ff;
         --shadow-panel: none;
-        --shadow-popover: 0 12px 40px rgba(0,0,0,0.18), 0 0 0 1px rgba(0,0,0,0.08);
-        --shadow-dialog: 0 24px 64px rgba(0,0,0,0.22), 0 0 0 1px rgba(0,0,0,0.08);
-        --shadow-float: 0 8px 32px rgba(0,0,0,0.16), 0 0 0 1px rgba(0,0,0,0.1);
-        --scroll-thumb: rgba(0,0,0,0.14);
-        --scroll-thumb-hover: rgba(0,0,0,0.24);
-        --row-hover: rgba(0,0,0,0.04);
+        --shadow-float: 0px 1px 3px 0px #0000001a, 0px 3px 8px 0px #0000001a, 0px 0px .5px 0px #0000002e;
+        --shadow-popover: 0px 2px 5px 0px #00000026, 0px 10px 16px 0px #0000001f, 0px 0px .5px 0px #0000001f;
+        --shadow-dialog: 0px 2px 5px 0px #00000026, 0px 10px 24px 0px #0000002e, 0px 0px .5px 0px #00000014;
+        --scroll-thumb: #00000033;
+        --scroll-thumb-hover: #0000004d;
+        --row-hover: transparent;
       }
 
       *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
       html, body, #root { width: 100%; height: 100%; overflow: hidden; }
+      /* Figma UI3 type: Inter body-medium 11/16, weight 450, tracking .055px. */
       body {
         background: var(--bg-canvas);
         color: var(--text);
-        font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;
+        font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        font-size: 11px; line-height: 16px; font-weight: 450; letter-spacing: .055px;
+        font-feature-settings: "calt" 0;
         -webkit-font-smoothing: antialiased;
         text-rendering: optimizeLegibility;
       }
-      button { font-family: inherit; }
-      button:hover { filter: brightness(1.08); }
-      input, select, textarea { font-family: inherit; }
+      button, input, select, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
+      input::placeholder { color: var(--text-muted); }
 
       .layer-action { transition: opacity .12s; }
-      .layer-row:hover .layer-action { opacity: 0.55 !important; }
-      .layer-row:hover { background: var(--row-hover); }
+      .layer-row:hover .layer-action { opacity: 1 !important; }
+      .hover-fill:hover:not(:disabled) { background: var(--bg-elevated) !important; }
+      .menu-item:hover:not([aria-disabled="true"]) { background: var(--menu-hover); }
+      .menu-item:hover:not([aria-disabled="true"]) .menu-hint { color: var(--menu-text); }
 
       ::-webkit-scrollbar { width: 8px; height: 8px; }
       ::-webkit-scrollbar-track { background: transparent; }

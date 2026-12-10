@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useCallback } from 'react';
+import { canvasColors } from '../theme';
 import { Shape, TextStyle } from '../../shared/types';
 import { Viewport } from '../canvas/renderer';
 import { fitTextSize } from '../canvas/textLayout';
@@ -155,7 +156,7 @@ export default function TextEditor({ shape, viewport }: Props) {
           // outline (not border) so it doesn't shift text — the glyphs stay exactly
           // where drawText() will paint them after commit (no jump).
           border: 'none',
-          outline: `${Math.max(1, viewport.zoom)}px solid #6E72F5`,
+          outline: `${Math.max(1, viewport.zoom)}px solid ${canvasColors.accent}`,
           color: style.color ?? '#000000',
           caretColor: style.color ?? '#000000',
           ...sharedFont,

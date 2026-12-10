@@ -1,7 +1,10 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useDesignStore } from '../store/useDesignStore';
 import { exportRaster, exportSvg, exportPdf, exportPdfMultiPage, RasterFormat } from '../export/exporters';
 import { imageCache } from '../canvas/imageCache';
+import { ui } from '../ui';
+import { T } from '../theme';
+import Icon from './Icon';
 
 // Prototype/HTML export lives in its own Prototype section — not a format here.
 type Fmt = 'png' | 'jpeg' | 'webp' | 'svg' | 'pdf';
@@ -17,6 +20,17 @@ export default function ExportDialog() {
   const [target, setTarget] = useState<'page' | 'selection'>('selection');
   const [pdfMode, setPdfMode] = useState<'single' | 'frames'>('single');
   const [busy, setBusy] = useState(false);
+  // True only when the mousedown began on the backdrop itself — a drag that starts
+  // inside the dialog and releases on the backdrop must not dismiss it.
+  const downOnOverlay = React.useRef(false);
+
+  // Escape closes the dialog (same behaviour as PreferencesDialog).
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setExportOpen(false); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [exportOpen, setExportOpen]);
 
   if (!exportOpen) return null;
   const page = activePage();
@@ -29,7 +43,7 @@ export default function ExportDialog() {
   const doExport = async () => {
     setBusy(true);
     try {
-      let res: { saved: boolean; unsupported?: boolean } | undefined;
+      let res: { saved: boolean } | undefined;
       if (isRaster) {
         res = await exportRaster(file, page, scale, ids, imageCache, format as RasterFormat);
       } else if (format === 'svg') {
@@ -40,8 +54,7 @@ export default function ExportDialog() {
           : await exportPdf(file, page, ids, imageCache);
       }
       if (res?.saved) showToast(`Exported ${FMT_LABEL[format]}`);
-      else if (res?.unsupported) showToast('Saving not supported in this browser — use the desktop app');
-      // cancelled (saved:false, not unsupported) → no toast
+      // cancelled (saved:false) → no toast
     } catch (e) {
       showToast(`Export failed: ${(e as Error)?.message ?? e}`);
     } finally {
@@ -50,65 +63,84 @@ export default function ExportDialog() {
     }
   };
 
+  const seg = (active: boolean, disabled = false): React.CSSProperties => ({
+    ...ui.segBtn, padding: '0 8px',
+    ...(active ? { background: T.accentSoft, color: T.accentTextOnSoft } : {}),
+    ...(disabled ? { opacity: 0.4, cursor: 'default' } : {}),
+  });
+
   return (
-    <div style={s.overlay} onMouseDown={() => setExportOpen(false)}>
-      <div style={s.dialog} onMouseDown={e => e.stopPropagation()}>
-        <div style={s.title}>Export</div>
-
-        {/* Target */}
-        <div style={s.field}>
-          <span style={s.label}>Target</span>
-          <div style={s.segGroup}>
-            <button style={{ ...s.seg, ...(target === 'selection' ? s.segActive : {}) }}
-              disabled={!hasSelection}
-              onClick={() => setTarget('selection')}>
-              Selection{hasSelection ? ` (${selectedIds.size})` : ''}
-            </button>
-            <button style={{ ...s.seg, ...(target === 'page' ? s.segActive : {}) }}
-              onClick={() => setTarget('page')}>Whole Page</button>
-          </div>
+    // Close only when the press started AND ended on the backdrop — a drag that starts
+    // inside the dialog and releases on the backdrop must not dismiss it.
+    <div
+      style={ui.overlay}
+      onMouseDown={e => { downOnOverlay.current = e.target === e.currentTarget; }}
+      onClick={e => { if (downOnOverlay.current && e.target === e.currentTarget) setExportOpen(false); }}
+    >
+      <div style={{ ...ui.dialog, width: 320 }}>
+        <div style={ui.dialogHeader}>
+          <span style={{ flex: 1 }}>Export</span>
+          <button style={ui.iconBtn} className="hover-fill" title="Close" onClick={() => setExportOpen(false)}>
+            <Icon name="close" size={16} />
+          </button>
         </div>
 
-        {/* Format */}
-        <div style={s.field}>
-          <span style={s.label}>Format</span>
-          <div style={s.segGroup}>
-            {(['png', 'jpeg', 'webp', 'svg', 'pdf'] as Fmt[]).map(f => (
-              <button key={f} style={{ ...s.seg, ...(format === f ? s.segActive : {}) }}
-                onClick={() => setFormat(f)}>{FMT_LABEL[f]}</button>
-            ))}
+        <div style={ui.dialogBody}>
+          {/* Target */}
+          <div style={field}>
+            <span style={ui.label}>Target</span>
+            <div style={ui.segGroup}>
+              <button style={seg(target === 'selection', !hasSelection)}
+                disabled={!hasSelection}
+                onClick={() => setTarget('selection')}>
+                Selection{hasSelection ? ` (${selectedIds.size})` : ''}
+              </button>
+              <button style={seg(target === 'page')}
+                onClick={() => setTarget('page')}>Whole page</button>
+            </div>
           </div>
-        </div>
 
-        {/* Scale (raster formats) */}
-        {isRaster && (
-          <div style={s.field}>
-            <span style={s.label}>Scale</span>
-            <div style={s.segGroup}>
-              {[1, 2, 3, 4].map(sc => (
-                <button key={sc} style={{ ...s.seg, ...(scale === sc ? s.segActive : {}) }}
-                  onClick={() => setScale(sc)}>{sc}×</button>
+          {/* Format */}
+          <div style={field}>
+            <span style={ui.label}>Format</span>
+            <div style={ui.segGroup}>
+              {(['png', 'jpeg', 'webp', 'svg', 'pdf'] as Fmt[]).map(f => (
+                <button key={f} style={seg(format === f)}
+                  onClick={() => setFormat(f)}>{FMT_LABEL[f]}</button>
               ))}
             </div>
           </div>
-        )}
 
-        {/* PDF page mode */}
-        {format === 'pdf' && (
-          <div style={s.field}>
-            <span style={s.label}>PDF pages</span>
-            <div style={s.segGroup}>
-              <button style={{ ...s.seg, ...(pdfMode === 'single' ? s.segActive : {}) }}
-                onClick={() => setPdfMode('single')}>Single page</button>
-              <button style={{ ...s.seg, ...(pdfMode === 'frames' ? s.segActive : {}) }}
-                onClick={() => setPdfMode('frames')}>One page per frame</button>
+          {/* Scale (raster formats) */}
+          {isRaster && (
+            <div style={field}>
+              <span style={ui.label}>Scale</span>
+              <div style={ui.segGroup}>
+                {[1, 2, 3, 4].map(sc => (
+                  <button key={sc} style={seg(scale === sc)}
+                    onClick={() => setScale(sc)}>{sc}×</button>
+                ))}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        <div style={s.actions}>
-          <button style={s.cancel} onClick={() => setExportOpen(false)}>Cancel</button>
-          <button style={s.primary} onClick={doExport} disabled={busy}>
+          {/* PDF page mode */}
+          {format === 'pdf' && (
+            <div style={field}>
+              <span style={ui.label}>PDF pages</span>
+              <div style={ui.segGroup}>
+                <button style={seg(pdfMode === 'single')}
+                  onClick={() => setPdfMode('single')}>Single page</button>
+                <button style={seg(pdfMode === 'frames')}
+                  onClick={() => setPdfMode('frames')}>One page per frame</button>
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div style={ui.dialogFooter}>
+          <button style={ui.secondaryBtn} onClick={() => setExportOpen(false)}>Cancel</button>
+          <button style={{ ...ui.primaryBtn, opacity: busy ? 0.6 : 1 }} onClick={doExport} disabled={busy}>
             {busy ? 'Exporting…' : `Export ${FMT_LABEL[format]}`}
           </button>
         </div>
@@ -117,36 +149,4 @@ export default function ExportDialog() {
   );
 }
 
-const s: Record<string, React.CSSProperties> = {
-  overlay: {
-    position: 'fixed', inset: 0, background: 'rgba(17,17,27,0.6)',
-    display: 'flex', alignItems: 'center', justifyContent: 'center',
-    zIndex: 500, backdropFilter: 'blur(4px)', fontFamily: 'system-ui',
-  },
-  dialog: {
-    background: 'var(--bg-panel)', border: '1px solid var(--border-strong)',
-    borderRadius: 12, padding: 20, width: 320, display: 'flex', flexDirection: 'column', gap: 14,
-    boxShadow: '0 16px 48px rgba(0,0,0,0.5)',
-  },
-  title: { fontSize: 16, fontWeight: 700, color: 'var(--text)' },
-  field: { display: 'flex', flexDirection: 'column', gap: 6 },
-  label: { fontSize: 11, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '0.06em' },
-  hint: { fontSize: 12, color: 'var(--text-secondary)', lineHeight: 1.45, background: 'var(--border)', borderRadius: 6, padding: '8px 10px' },
-  segGroup: { display: 'flex', gap: 4 },
-  seg: {
-    flex: 1, background: 'var(--border)', border: '1px solid var(--border-strong)',
-    color: 'var(--text)', fontSize: 12, padding: '6px 8px', borderRadius: 6, cursor: 'pointer',
-  },
-  // Solid accent fill + white text reads in both light and dark themes (a pale tint with
-  // white text was invisible in light mode).
-  segActive: { background: 'var(--accent)', border: '1px solid var(--accent)', color: '#fff', fontWeight: 600 },
-  actions: { display: 'flex', gap: 8, marginTop: 4 },
-  cancel: {
-    flex: 1, background: 'var(--border)', border: 'none',
-    color: 'var(--text)', fontSize: 13, padding: '8px', borderRadius: 6, cursor: 'pointer',
-  },
-  primary: {
-    flex: 2, background: 'var(--accent)', border: 'none',
-    color: '#fff', fontSize: 13, padding: '8px', borderRadius: 6, cursor: 'pointer', fontWeight: 500,
-  },
-};
+const field: React.CSSProperties = { display: 'flex', flexDirection: 'column', gap: 8 };

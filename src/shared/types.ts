@@ -1,3 +1,6 @@
+import type { ComponentSet, ComponentPropertyDef } from './variants';
+export type { ComponentSet, ComponentPropertyDef, ComponentPropertyType } from './variants';
+
 // Core geometric primitives
 export interface Point {
   x: number;
@@ -24,6 +27,7 @@ export type SolidFill = {
   type: 'solid';
   color: string; // hex
   opacity: number; // 0–1
+  hidden?: boolean; // per-paint visibility (Figma eye toggle)
 };
 
 export type GradientStop = { color: string; opacity: number; offset: number };
@@ -36,6 +40,7 @@ export type LinearGradientFill = {
   endY: number;
   stops: GradientStop[];
   opacity: number;
+  hidden?: boolean;
 };
 
 export type RadialGradientFill = {
@@ -45,6 +50,7 @@ export type RadialGradientFill = {
   radius: number;
   stops: GradientStop[];
   opacity: number;
+  hidden?: boolean;
 };
 
 export type Fill = SolidFill | LinearGradientFill | RadialGradientFill;
@@ -61,6 +67,7 @@ export interface Stroke {
   align: StrokeAlign;
   cap: StrokeCap;
   style: StrokeStyle;
+  hidden?: boolean;
 }
 
 // Shadow
@@ -158,6 +165,11 @@ export interface ComponentEntry {
   name: string;
   pageId: string;
   shapeId: string;   // ID of the master shape
+  // Set this component belongs to, when it's one variant of a family (see shared/variants.ts).
+  setId?: string;
+  // Text / boolean component properties declared on THIS component (variant properties live
+  // on the set, because they select between components rather than within one).
+  properties?: ComponentPropertyDef[];
 }
 
 export interface ColorEntry {
@@ -216,13 +228,7 @@ export interface Interaction {
   transition: Transition;
 }
 
-// ── Layout (auto-layout: flex & grid) ─────────────────────────────────────────
-
-export type LayoutType = 'flex' | 'grid';
-export type FlexDirection = 'row' | 'column' | 'row-reverse' | 'column-reverse';
-export type FlexWrap = 'nowrap' | 'wrap';
-export type JustifyContent = 'start' | 'center' | 'end' | 'space-between' | 'space-around' | 'space-evenly';
-export type AlignItems = 'start' | 'center' | 'end' | 'stretch';
+// ── Padding (shared by Auto Layout) ───────────────────────────────────────────
 
 export interface Padding {
   top: number;
@@ -230,35 +236,6 @@ export interface Padding {
   bottom: number;
   left: number;
 }
-
-export interface FlexLayout {
-  type: 'flex';
-  direction: FlexDirection;
-  wrap: FlexWrap;
-  justify: JustifyContent;   // main-axis
-  align: AlignItems;         // cross-axis
-  gap: number;               // gap between items (row gap == col gap for now)
-  padding: Padding;
-}
-
-// Grid track: fixed px, fraction (fr), or auto
-export type GridTrack =
-  | { kind: 'fixed'; value: number }
-  | { kind: 'fr'; value: number }
-  | { kind: 'auto' };
-
-export interface GridLayout {
-  type: 'grid';
-  columns: GridTrack[];
-  rows: GridTrack[];
-  columnGap: number;
-  rowGap: number;
-  padding: Padding;
-  // item placement: shapeId → { col, row, colSpan, rowSpan } (1-indexed)
-  areas: Record<string, { col: number; row: number; colSpan: number; rowSpan: number }>;
-}
-
-export type Layout = FlexLayout | GridLayout;
 
 // ── Figma-style Auto Layout settings ───────────────────────────────────────────
 // Stored on a Shape that acts as an auto-layout container. The pure engine in
@@ -274,10 +251,21 @@ export type AutoLayoutAlign = 'start' | 'center' | 'end';
 export interface AutoLayoutSettings {
   direction: 'horizontal' | 'vertical' | 'wrap' | 'grid';
   reversed?: boolean;
-  spacing: number;            // primary-axis gap between children
+  // primary-axis gap between children. undefined = Auto (Figma default: preserves
+  // even distribution without a manually-set fixed value; treated as 0 by the engine).
+  spacing?: number;
   padding: Padding;           // inset on each side
   justifyContent: AutoLayoutJustify;   // primary axis
   alignItems: AutoLayoutAlign;         // cross axis
+  // Wrap only: how the rows are distributed on the cross axis when the container is
+  // taller than its content. Defaults to 'start'.
+  alignContent?: 'start' | 'center' | 'end' | 'space-between';
+  // When true, each child's stroke extent counts toward spacing + hug bounds (Figma's
+  // "Stroke: Included in layout"). Default false (strokes overlap, don't push siblings).
+  strokeInLayout?: boolean;
+  // Grid only: number of equal-width columns. Children flow row-major; rows auto-size to
+  // their tallest child. `spacing` is used for both row and column gaps. Default 2.
+  columns?: number;
 }
 
 export interface VectorChildNode {
@@ -319,6 +307,9 @@ export interface Shape {
   width: number;
   height: number;
   rotation: number; // degrees
+  // Mirror about the shape's own centre (Figma Flip horizontal ⇧H / vertical ⇧V).
+  flipX?: boolean;
+  flipY?: boolean;
 
   // Transform applied on top of x/y/rotation (for skew, non-uniform scale)
   transform: Matrix;
@@ -343,11 +334,9 @@ export interface Shape {
 
   // Clip content (frames only — clips children to frame bounds)
   clipContent: boolean;
-
-  // Auto-layout (frames only). When set, children are positioned by the engine.
-  layout?: Layout | null;
-  // Child grow factor for flex layouts (flex-grow). Default 0.
-  flexGrow?: number;
+  // Mask: this shape clips the siblings that render ABOVE it (later in the parent's
+  // childIds), and its own fill is not painted. Figma's "use as mask".
+  isMask?: boolean;
 
   // Figma-style Auto Layout. When `autoLayout` is set on a shape, the autoLayout
   // engine reflows its children on every change. Sizing fields apply to ANY shape
@@ -355,6 +344,18 @@ export interface Shape {
   autoLayout?: AutoLayoutSettings | null;
   widthMode?: 'hug' | 'fill' | 'fixed';
   heightMode?: 'hug' | 'fill' | 'fixed';
+  // Excludes this shape from its auto-layout parent's flow (Figma "Absolute position").
+  // The shape keeps its own x/y/size and is not counted in the parent's hug measurement.
+  layoutPositioning?: 'auto' | 'absolute';
+  // Min/Max size clamps (Figma). Applied to hug/fill/fixed resolution. undefined = unbounded.
+  minWidth?: number; maxWidth?: number;
+  minHeight?: number; maxHeight?: number;
+  // Constraints (Figma "pin"): how this shape reacts when its PLAIN (non-auto-layout) parent
+  // frame is resized. undefined = pinned left/top, which is Figma's default.
+  constraints?: {
+    horizontal: 'left' | 'right' | 'left-right' | 'center' | 'scale';
+    vertical: 'top' | 'bottom' | 'top-bottom' | 'center' | 'scale';
+  };
 
   // Corner radius per corner (frames and rects). Rendered via roundRect.
   cornerRadii?: { tl: number; tr: number; br: number; bl: number };
@@ -364,6 +365,13 @@ export interface Shape {
   // Component system
   componentId?: string;              // set on master shapes
   masterId?: string;                 // set on instances — points to a componentId
+  // Instance-side values for the component's properties: variant selections plus any text /
+  // boolean properties. Survives a variant swap, so switching Primary→Ghost keeps the label.
+  componentProps?: Record<string, string | boolean>;
+  // Set on every non-root node INSIDE an instance: the id of the master descendant this
+  // node mirrors. It's what lets an edit to a master's child (the label inside a Button,
+  // the title inside a Card) find its counterpart in every instance.
+  masterNodeId?: string;
   overrides?: Record<string, unknown>; // locally-touched properties on instances
 
   // Token bindings: property path → token name
@@ -392,6 +400,12 @@ export interface Shape {
 
   // Computed bounding rect (denormalized for hit-testing — updated after transform)
   selrect: Rect;
+}
+
+// The shape as rendered/exported: hidden fills & strokes dropped (same object when none are).
+export function visiblePaints<S extends Pick<Shape, 'fills' | 'strokes'>>(shape: S): S {
+  if (!shape.fills.some(f => f.hidden) && !shape.strokes.some(s => s.hidden)) return shape;
+  return { ...shape, fills: shape.fills.filter(f => !f.hidden), strokes: shape.strokes.filter(s => !s.hidden) };
 }
 
 export function makeDefaultShape(overrides: Partial<Shape> & Pick<Shape, 'id' | 'type' | 'name' | 'frameId'>): Shape {
@@ -459,6 +473,8 @@ export interface DesignFile {
   // Assets
   images: Record<string, string>;              // id → base64 data-url
   components: Record<string, ComponentEntry>;  // componentId → entry
+  // Variant families. Optional so documents saved before variants existed still load.
+  componentSets?: Record<string, ComponentSet>;
   colors: ColorEntry[];
   typographies: TypographyEntry[];
   // Design tokens

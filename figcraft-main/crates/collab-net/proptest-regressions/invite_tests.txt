@@ -1,0 +1,8 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc f11177be8c9df33987d8b42c691d588724f338a528268d799d5b5315b0aace86 # shrinks to a = 1, port = 1, file = "a", token = "000_-0_Aa-_a_0Aa", path = "", secure = false
+cc 55e9f38463cfbd4aca6ddfccd67ddf2cd839f72bce683b03dd00a9b9ce6e1145 # shrinks to a = 1, port = 1, pin = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], file = "0", token = "-a0Aa00_aaAAa-A0"

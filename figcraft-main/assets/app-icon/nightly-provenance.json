@@ -1,0 +1,58 @@
+{
+  "title": "NeoXe nightly deep-background icons",
+  "author": "@skylartaylor",
+  "license": "MIT OR Apache-2.0",
+  "source_commit": "e2f19109c34cc1679ef1ef7421e484629c5de996",
+  "inputs": [
+    {
+      "path": "assets/app-icon/neoxe-1024.png",
+      "sha256": "605454f17be912a91716aa319c632297b15c447a3e5271dd51158513fa85cf64",
+      "purpose": "the padded macOS-grid master; every frame is an area average of it, none is upscaled"
+    }
+  ],
+  "method": {
+    "kind": "generated derivative of the project-owned icon (packaging/nightly-icons.py)",
+    "original_palette": {
+      "ink": "#0b0b0c",
+      "paper": "#efe9dc",
+      "background": "#02da96"
+    },
+    "nightly_background": "#019668",
+    "transform": "Solve each pixel's field contribution from the palette (ink and paper are neutral, the field is saturated; the least-squares weight of the two colour differences), move that contribution to the deeper field and leave ink, paper, shading and alpha exactly as they are. The frames at 1024, 512, 256, 128, 64, 48, 32 and 16 px are premultiplied area averages of the master (the 48 px one is a fractional 21.33:1, not a crop). Windows frames are 32bpp DIBs up to 128 px plus one 256 px PNG; the macOS slots are PNG payloads. No badge, crescent or letter.",
+    "generator_sha256": "dc73151cea5301e96ca4cf2258380e8f88cdcfbf04b9ba1a767b083fc97cdb73"
+  },
+  "outputs": {
+    "assets/app-icon/neoxe-nightly-1024.png": "257b89427f6e2592f6aa24fde59bcbf66ed4e197268a7c64af160bb3370df442",
+    "assets/app-icon/neoxe-nightly.png": "dd8667b10712eefdfdecb6e3f7f17f5ff591bb728a02c0ca52eb792ac2f5224a",
+    "assets/app-icon/neoxe-nightly-256.png": "745789fd24191e982da11b5cef8bc82809fece8c989a2b619293d8a1ce5163f4",
+    "assets/app-icon/neoxe-nightly-128.png": "948b47c60b8c3e2a6e81d00242dd7707cc642b23c3cbcd0bc166f9d22fcc51bc",
+    "assets/app-icon/neoxe-nightly-64.png": "5c00cdcd98173efcaa8749c7a42643dc22c03f604802b5261574445433debfc4",
+    "assets/app-icon/neoxe-nightly-48.png": "0b337c14625de77907d571e77d5646cd648736f6a9d1d3490c0a9dff7844d5fd",
+    "assets/app-icon/neoxe-nightly-32.png": "b4cd2fd529c53bff36bac1bb10a072a50ffdef7d1fbc545cd26a0192bc59a5d7",
+    "assets/app-icon/neoxe-nightly-16.png": "4553861307c49b0fc76bbc20e8d2bf1d9a92ad8180384e2a1e55fc81e44ac85e",
+    "assets/app-icon/neoxe-nightly.ico": "980d874c4242cf1ac792d89a8f4b5e49f80ce473348287ce7d9fa8f1d2a413df",
+    "assets/app-icon/neoxe-nightly.icns": "1ae1b48374c4e13c5b7bd501b63327470cb3978dab144ed8620c174c0002fd10"
+  },
+  "ico_frame_sizes": [
+    16,
+    32,
+    48,
+    64,
+    128,
+    256
+  ],
+  "icns_png_slots": {
+    "icp4": 16,
+    "icp5": 32,
+    "ic11": 32,
+    "icp6": 64,
+    "ic12": 64,
+    "ic07": 128,
+    "ic08": 256,
+    "ic13": 256,
+    "ic09": 512,
+    "ic14": 512,
+    "ic10": 1024
+  },
+  "validation": "The provenance hashes, the PNG CRCs and dimensions, and both container member lists are checked by packaging/nightly-icon-tests.py. Visual comparison against the stable icon was reviewed at 256, 48 and 16 px. Explorer, Finder and iconutil qualification of the packed containers remains unrun (no Windows or macOS host here)."
+}

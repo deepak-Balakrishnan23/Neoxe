@@ -3,12 +3,16 @@ import { useDesignStore, Guide } from '../store/useDesignStore';
 import { usePrefs } from '../store/usePrefs';
 
 const RULER_SIZE = 20;
+// Guide colors are semantic canvas colors (normal / hover-delete / drag badge) that read on
+// any canvas, so they stay fixed hex. Ruler surfaces follow the UI theme via CSS vars
+// (this is SVG, so vars work directly in fill/stroke); text inherits Inter.
 const GUIDE_COLOR = '#2897E0';
 const GUIDE_HOVER_COLOR = '#FF3B30';
-const RULER_BG = '#1a1a1a';
-const RULER_TICK = '#4a4a4a';
-const RULER_TEXT = '#777';
-const RULER_BORDER = '#333';
+const GUIDE_BADGE_COLOR = '#1B6FC8';
+const RULER_BG = 'var(--bg-panel)';
+const RULER_TICK = 'var(--text-muted)';
+const RULER_TEXT = 'var(--text-muted)';
+const RULER_BORDER = 'var(--border)';
 
 interface Viewport { x: number; y: number; zoom: number; }
 interface RulerProps { viewport: Viewport; }
@@ -56,12 +60,16 @@ export default function Ruler({ viewport }: RulerProps) {
     if (!selectedId) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Delete' || e.key === 'Backspace') {
+        // Stop the canvas's global keydown from ALSO deleting the selected shape — a guide
+        // being selected owns this Delete. Capture phase so it wins the race.
+        e.preventDefault();
+        e.stopPropagation();
         removeGuide(pageIdRef.current, selectedId);
         setSelectedId(null);
       }
     };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
   }, [selectedId, removeGuide]);
 
   const startDrag = (d: DragState) => {
@@ -144,7 +152,7 @@ export default function Ruler({ viewport }: RulerProps) {
       if (sx < RULER_SIZE) continue;
       elements.push(
         <line key={`hM${d}`} x1={sx} y1={RULER_SIZE - 8} x2={sx} y2={RULER_SIZE} stroke={RULER_TICK} strokeWidth={1} />,
-        <text key={`hL${d}`} x={sx + 2} y={RULER_SIZE - 4} fill={RULER_TEXT} fontSize={9} fontFamily="system-ui,sans-serif">
+        <text key={`hL${d}`} x={sx + 2} y={RULER_SIZE - 4} fill={RULER_TEXT} fontSize={9}>
           {d}
         </text>
       );
@@ -184,7 +192,6 @@ export default function Ruler({ viewport }: RulerProps) {
           textAnchor="middle"
           fill={RULER_TEXT}
           fontSize={9}
-          fontFamily="system-ui,sans-serif"
         >
           {d}
         </text>
@@ -305,10 +312,10 @@ export default function Ruler({ viewport }: RulerProps) {
         const by = isH ? dragScreenPos - 18 : RULER_SIZE + 4;
         return (
           <g style={{ pointerEvents: 'none' }}>
-            <rect x={bx} y={by} width={44} height={16} rx={3} ry={3} fill="#1B6FC8" />
+            <rect x={bx} y={by} width={44} height={16} rx={3} ry={3} fill={GUIDE_BADGE_COLOR} />
             <text
               x={bx + 22} y={by + 11}
-              fill="#fff" fontSize={10} fontFamily="system-ui,sans-serif" textAnchor="middle"
+              fill="#fff" textAnchor="middle"
             >
               {dragDocPos}
             </text>

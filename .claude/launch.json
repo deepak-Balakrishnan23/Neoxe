@@ -1,0 +1,33 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev"
+      ],
+      "port": 5173
+    },
+    {
+      "name": "preview",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "preview"
+      ],
+      "port": 4173
+    },
+    {
+      "name": "neoxe-web",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-I",
+        "-c",
+        "import functools,http.server,socketserver;d='/Users/baladhak/Documents/GitHub/Neoxe web/figcraft-main/dist/web';http.server.SimpleHTTPRequestHandler.extensions_map['.wasm']='application/wasm';h=functools.partial(http.server.SimpleHTTPRequestHandler,directory=d);socketserver.TCPServer.allow_reuse_address=True;socketserver.TCPServer(('127.0.0.1',8767),h).serve_forever()"
+      ],
+      "port": 8767
+    }
+  ]
+}
