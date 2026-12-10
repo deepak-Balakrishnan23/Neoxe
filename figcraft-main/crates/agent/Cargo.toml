@@ -1,0 +1,25 @@
+[package]
+name = "neoxe-agent"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "NeoXe's in-app agent: provider adapters, the tool-call loop and the bridge to the open window"
+
+[lints]
+workspace = true
+
+[dependencies]
+neoxe-mcp = { workspace = true }
+neoxe-color = { workspace = true }
+serde = { workspace = true }
+serde_json = { workspace = true }
+base64 = { workspace = true }
+# The MCP endpoint's bearer token (the OS random source collab-net's session secrets use).
+getrandom = "0.4"
+log = { workspace = true }
+# Blocking HTTP with rustls (the same TLS provider collab-net uses), no async runtime.
+ureq = { workspace = true }
+
+[dev-dependencies]
+neoxe-engine = { workspace = true }
+proptest = { workspace = true }

@@ -15,7 +15,15 @@ export function applyResizeDelta(
   dx: number,
   dy: number,
   lockAspect?: boolean,
+  fromCenter?: boolean,
 ): { x: number; y: number; width: number; height: number } {
+  // Alt/Option (Figma): resize symmetrically about the centre — double the delta, then
+  // re-centre on the original centre (rotation-safe: the centre is invariant).
+  if (fromCenter) {
+    const b = applyResizeDelta(original, handleIndex, dx * 2, dy * 2, lockAspect, false);
+    const cx = original.x + original.width / 2, cy = original.y + original.height / 2;
+    return { x: cx - b.width / 2, y: cy - b.height / 2, width: b.width, height: b.height };
+  }
   const rot = original.rotation || 0;
   const lock = lockAspect ?? false;
   if (!rot) return axisAlignedResize(original, handleIndex, dx, dy, lock);
@@ -178,4 +186,21 @@ export function shapeCenterDoc(shape: Shape): { cx: number; cy: number } {
     cx: shape.x + shape.width / 2,
     cy: shape.y + shape.height / 2,
   };
+}
+
+// Rectangle for a draw-drag (Figma): Shift constrains to a square, Alt draws from the
+// start point as the centre. Inputs are doc-space start + current pointer.
+export function dragRect(
+  sx: number, sy: number, cx: number, cy: number,
+  opts: { square?: boolean; center?: boolean } = {},
+): { x: number; y: number; width: number; height: number } {
+  let dx = cx - sx, dy = cy - sy;
+  if (opts.square) {
+    const m = Math.max(Math.abs(dx), Math.abs(dy));
+    dx = (dx < 0 ? -1 : 1) * m;
+    dy = (dy < 0 ? -1 : 1) * m;
+  }
+  const x0 = opts.center ? sx - dx : sx, y0 = opts.center ? sy - dy : sy;
+  const x1 = sx + dx, y1 = sy + dy;
+  return { x: Math.min(x0, x1), y: Math.min(y0, y1), width: Math.abs(x1 - x0), height: Math.abs(y1 - y0) };
 }

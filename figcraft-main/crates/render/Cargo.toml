@@ -1,0 +1,34 @@
+[package]
+name = "neoxe-render"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "NeoXe renderer: the scene graph to pixels on tiny-skia (fills, gradients, images, aligned strokes, shadows, blurs, masks, blend modes, text)"
+
+[lints]
+workspace = true
+
+[dependencies]
+neoxe-geom = { workspace = true }
+neoxe-color = { workspace = true }
+neoxe-doc = { workspace = true }
+neoxe-format = { workspace = true }
+neoxe-text = { workspace = true }
+neoxe-pathops = { workspace = true }
+tiny-skia = { workspace = true }
+craft-image-codecs = { workspace = true }
+craft-gif = { workspace = true }
+image = { workspace = true }
+moxcms = { workspace = true }
+png = { workspace = true }
+crc32fast = { workspace = true }
+log = { workspace = true }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+# `heif`: iPhone and Mac photos (HEIC); `avif-decode`: AVIF images. Desktop only, like the other codecs left out of the browser.
+craft-image-codecs = { workspace = true, features = ["default", "heif", "avif-decode"] }
+rayon = "1"
+
+[dev-dependencies]
+# Video fills' tests play clips made by `video::test_clip`.
+neoxe-format = { workspace = true, features = ["test-support"] }

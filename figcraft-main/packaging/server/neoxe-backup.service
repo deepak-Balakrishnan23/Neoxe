@@ -1,0 +1,20 @@
+# Nightly backup of neoxe-server's data directory (an example; docs/server.md, "Backups").
+# install.sh installs it with neoxe-backup.timer; turn it on with
+#   sudo systemctl enable --now neoxe-backup.timer
+# It checks there is room for the copy (twice the data directory's size free), stops the server
+# for the few seconds the copy takes (apps reconnect on their own), writes
+# /var/backups/neoxe-server/neoxe-YYYY-MM-DD.tar.gz (readable by root only) and keeps the last
+# 7 days. The archives hold every file, the addresses files came from, the reports and the server
+# key: keep them, and any copy off the machine, as private as the server itself.
+
+[Unit]
+Description=Back up neoxe-server's data directory
+After=neoxe-server.service
+
+[Service]
+Type=oneshot
+Nice=10
+IOSchedulingClass=idle
+UMask=0077
+# `$$` and `%%` are a literal `$` and `%` for the shell (systemd expands the single ones).
+ExecStart=/bin/sh -ec 'dir=/var/backups/neoxe-server; install -d -m 700 "$$dir"; need=$$(du -sk /var/lib/neoxe-server | cut -f1); free=$$(df -k --output=avail "$$dir" | tail -n 1); if [ "$$free" -lt $$((need * 2)) ]; then echo "not enough free space for a backup ($$free KiB free, $$need KiB of data)" >&2; exit 1; fi; systemctl stop neoxe-server; trap "systemctl start neoxe-server" EXIT; tar -C /var/lib -czf "$$dir/neoxe-$$(date +%%F).tar.gz" neoxe-server; find "$$dir" -name "neoxe-*.tar.gz" -mtime +7 -delete'

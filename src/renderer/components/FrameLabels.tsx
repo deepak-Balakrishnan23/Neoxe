@@ -3,6 +3,15 @@ import { Shape } from '../../shared/types';
 import { useDesignStore } from '../store/useDesignStore';
 import { api } from '../ipc/api';
 import { externalDragPreview } from '../canvas/renderer';
+import { canvasColors } from '../theme';
+import { hexToRgb } from './ColorPicker';
+
+// Figma picks frame-label color from the CANVAS (page background) luminance, not the UI
+// theme: secondary-on-dark-canvas vs mid-grey on a light canvas.
+function labelColorFor(bg: string): string {
+  const [r, g, b] = hexToRgb(bg.slice(0, 7));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 128 ? 'rgba(0,0,0,0.5)' : 'rgba(255,255,255,0.7)';
+}
 
 interface Viewport { x: number; y: number; zoom: number; }
 
@@ -82,6 +91,7 @@ export default function FrameLabels({ viewport, onDragChange }: Props) {
   if (frames.length === 0) return null;
 
   const { x: panX, y: panY, zoom } = viewport;
+  const labelColor = labelColorFor(page.background || canvasColors.backdrop);
 
   const finish = async (id: string, save: boolean) => {
     if (finishedRef.current) return;
@@ -224,8 +234,7 @@ export default function FrameLabels({ viewport, onDragChange }: Props) {
               pointerEvents: 'all',
               cursor: 'move', // consistent move cursor — never the pan hand
               userSelect: 'none',
-              font: '600 11px system-ui, sans-serif',
-              color: selected ? 'var(--accent)' : 'var(--text-secondary)',
+              color: selected ? canvasColors.accent : labelColor,
               whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
               padding: '0 2px',
               transform: labelTransform,
@@ -252,15 +261,13 @@ function renameInputStyle(left: number, top: number, transform: string): React.C
     transform,
     transformOrigin: 'left top',
     pointerEvents: 'all',
-    font: '600 11px system-ui, sans-serif',
     color: 'var(--text)',
-    background: 'var(--bg-elevated)',
-    caretColor: 'var(--accent)',
-    border: '1.5px solid var(--accent)',
-    borderRadius: 4,
-    padding: '2px 6px',
+    background: 'var(--bg-panel)',
+    caretColor: canvasColors.accent,
+    border: `1px solid ${canvasColors.accent}`,
+    borderRadius: 2,
+    padding: '0 4px',
     outline: 'none',
-    boxShadow: '0 2px 10px rgba(0,0,0,0.35)',
     minWidth: 36,
   };
 }

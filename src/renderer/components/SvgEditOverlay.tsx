@@ -18,6 +18,7 @@
  */
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { canvasColors } from '../theme';
 import { Shape } from '../../shared/types';
 import { Viewport } from '../canvas/renderer';
 import {
@@ -25,7 +26,7 @@ import {
 } from '../canvas/pathDataParser';
 import { useDesignStore } from '../store/useDesignStore';
 
-const ACCENT    = '#1a73e8';
+const ACCENT    = canvasColors.accent;
 const ANCHOR_R  = 4.5;  // anchor circle radius (px)
 const HANDLE_SZ = 4.5;  // handle diamond half-diagonal (px)
 const SW        = 1.5;  // stroke width

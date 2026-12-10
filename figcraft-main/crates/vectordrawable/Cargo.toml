@@ -1,0 +1,22 @@
+[package]
+name = "neoxe-vectordrawable"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "NeoXe Android Vector Drawable export (shapes, strokes, gradients, clips and vector masks as a <vector> XML drawable)"
+
+[lints]
+workspace = true
+
+[dependencies]
+craft-vectordrawable.workspace = true
+neoxe-geom = { workspace = true }
+neoxe-color = { workspace = true }
+neoxe-doc = { workspace = true }
+neoxe-text = { workspace = true }
+neoxe-render = { workspace = true }
+neoxe-pathops = { workspace = true }
+thiserror = { workspace = true }
+
+[dev-dependencies]
+roxmltree = "0.21"

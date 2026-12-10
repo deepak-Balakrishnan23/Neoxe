@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { canvasColors } from '../theme';
 import { AnchorPoint } from '../../shared/types';
 import { Viewport } from '../canvas/renderer';
 
@@ -13,7 +14,7 @@ interface Props {
   onCommit: (points: AnchorPoint[]) => void;
 }
 
-const ACCENT = '#1a73e8';
+const ACCENT = canvasColors.accent;
 const R  = 5;    // anchor circle radius (screen px)
 const CP = 3;    // control-point half-size (screen px)
 const SW = 1.5;  // stroke width (screen px)
