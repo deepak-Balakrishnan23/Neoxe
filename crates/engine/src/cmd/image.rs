@@ -64,6 +64,19 @@ pub fn specs() -> Vec<CommandSpec> {
             false,
             data
         ),
+        spec!(
+            "image.editInNexaPhoto",
+            "Edit in NexaPhoto",
+            "{ids? (one layer), target? (fill|stroke, default fill), index? (default its top image paint)} → {id, image}: the desktop app opens the image in NexaPhoto and puts each save made there back in this paint",
+            false,
+            |s, p| {
+                let cmd = "image.editInNexaPhoto";
+                let [id] = req_targets(cmd, s, p)?[..] else { return Err(bad(cmd, "select one layer")) };
+                let image = data_key(s, &json!({"ids": [id], "target": get(p, "target"), "index": get(p, "index")}))?;
+                s.request_ui(cmd, json!({"id": id, "image": image}));
+                Ok(json!({"id": id, "image": image}))
+            }
+        ),
         spec!("image.presets", "Image presets", "{} → {builtIn: [{id, label, filters}], saved: [{name, filters}]}", false, |s, _| {
             let built_in: Vec<Value> = ImageFilters::PRESETS.iter().map(|(id, label, f)| json!({"id": id, "label": label, "filters": f})).collect();
             Ok(json!({"builtIn": built_in, "saved": s.doc()?.image_presets}))

@@ -162,10 +162,7 @@ impl FigApp {
         let reqs = std::mem::take(&mut self.session.ui_requests);
         for r in reqs {
             match r.kind.as_str() {
-                "dialog.about" => {
-                    self.ui.about = true;
-                    self.ui.about_tab = dialogs::AboutTab::About;
-                }
+                "dialog.about" => self.ui.about = true,
                 "dialog.preferences" => self.ui.preferences = true,
                 "dialog.missingFonts" => missing_fonts::request(self),
                 "dialog.createFromColor" => crate::sampled_color::request(self, &r.data),
@@ -303,6 +300,12 @@ impl FigApp {
                         // Crop mode takes the canvas: an open colour picker would edit the same paint.
                         self.ui.picker = None;
                         self.ui.crop = target;
+                    }
+                }
+                #[cfg(not(target_arch = "wasm32"))]
+                "image.editInNexaPhoto" => {
+                    if let Some(id) = r.data.get("id").and_then(neoxe_engine::params::id_of) {
+                        crate::nexaphoto::start(self, id);
                     }
                 }
                 "canvas.renameLabel" => {

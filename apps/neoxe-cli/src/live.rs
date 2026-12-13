@@ -6,6 +6,8 @@ use std::path::PathBuf;
 
 use craft_control::auth;
 
+/// The port the app listens on for `mcp --live` whenever it runs without `--control`.
+pub const LIVE_PORT: u16 = 7979;
 /// The app's name in messages and its agent folder's name.
 const APP_NAME: &str = "NeoXe";
 /// The settings folder's name in the platform folder, as the app has it (`services::APP_ID`).

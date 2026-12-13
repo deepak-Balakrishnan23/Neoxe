@@ -113,6 +113,11 @@ impl Attached {
         Ok(r)
     }
 
+    /// Like [`Attached::connect`], but the first call connects: the app may start later.
+    pub fn lazy(addr: &str) -> Self {
+        Self::unconnected(addr)
+    }
+
     fn unconnected(addr: &str) -> Self {
         Self { addr: addr.to_string(), conn: None, next_id: 1, max_reply: MAX_REPLY, timeout: None, token: None, challenge: None }
     }
@@ -261,7 +266,7 @@ impl Backend for Attached {
             ));
         }
         if self.conn.is_none() || self.stale() {
-            let how = if self.challenge.is_some() { "" } else { "; start it with `neoxe --control PORT`" };
+            let how = if self.challenge.is_some() { "" } else { "; open NeoXe (or start it with `neoxe --control PORT`)" };
             self.reconnect().map_err(|e| format!("NeoXe app at {} is not reachable: {e} (request was not sent{how})", self.addr))?;
         }
         // A lost reply does not mean the app failed to apply the request.

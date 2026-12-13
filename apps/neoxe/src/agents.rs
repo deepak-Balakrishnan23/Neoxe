@@ -58,19 +58,33 @@ fn owner_only(app: &auth::App, path: &Path, token: &str) -> std::io::Result<()> 
 /// then write this launch's token file and serve. Binding first means a second launch on a taken
 /// port never replaces the running app's token. A token that can't be written leaves the channel
 /// off.
-pub fn serve_port(port: u16, busy: Duration, serve: Serve) -> Result<Running, String> {
-    serve_port_with(&control_app(), owner_only, port, busy, serve)
+///
+/// `live`: the port the app opens by itself for `neoxe-cli mcp --live` (no `--control`), like
+/// Figma's desktop MCP server. Its token stays the one in the token file across launches, so a
+/// connector started before the app still signs in, and agents open and save only in ~/NeoXe.
+pub fn serve_port(port: u16, busy: Duration, live: bool, serve: Serve) -> Result<Running, String> {
+    serve_port_with(&control_app(), owner_only, port, busy, live, serve)
+}
+
+/// ~/NeoXe, made if missing: the only folder a live agent opens from or saves to.
+fn live_roots() -> Result<Arc<Roots>, String> {
+    let dir = std::env::var_os("HOME").filter(|h| !h.is_empty()).map(|h| std::path::PathBuf::from(h).join("NeoXe")).ok_or("no home folder")?;
+    std::fs::create_dir_all(&dir).map_err(|e| format!("can't make {}: {e}", dir.display()))?;
+    let dir = dir.to_string_lossy().into_owned();
+    Roots::new(std::slice::from_ref(&dir), std::slice::from_ref(&dir)).map(Arc::new)
 }
 
 /// [`serve_port`] for `app`'s token files, written with `write_token`.
-fn serve_port_with(app: &auth::App, write_token: WriteToken, port: u16, busy: Duration, serve: Serve) -> Result<Running, String> {
+fn serve_port_with(app: &auth::App, write_token: WriteToken, port: u16, busy: Duration, live: bool, serve: Serve) -> Result<Running, String> {
     let listener = crate::control_server::bind(port, busy)
         .map_err(|e| format!("can't bind 127.0.0.1:{port}: {e} (another app may own it; pick another port)"))?;
-    let token = launch_token(app).ok_or("no random token could be made, so the channel stays off")?;
+    let kept = if live { app.client_token(port, None).map(|t| t.token) } else { None };
+    let token = kept.or_else(|| launch_token(app)).ok_or("no random token could be made, so the channel stays off")?;
     let file = app.token_path(port).ok_or("no settings folder for the token file, so the channel stays off")?;
     write_token(app, &file, &token).map_err(|e| format!("can't write the token file {}: {e}, so the channel stays off", file.display()))?;
     // The app's own roots, if it was started with any, confine `--control` as before.
-    serve(listener, token, None).map_err(|e| format!("can't start the control server: {e}"))
+    let roots = if live { Some(live_roots()?) } else { None };
+    serve(listener, token, roots).map_err(|e| format!("can't start the control server: {e}"))
 }
 
 

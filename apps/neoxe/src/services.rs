@@ -704,6 +704,10 @@ impl Services for Desktop {
             log::warn!("show in folder: {}: {e}", path.display());
         }
     }
+    fn open_in_app(&mut self, app: &str, path: &Path) -> bool {
+        // shortcut: macOS only (`open -a`); Windows and Linux would need the app's install path.
+        cfg!(target_os = "macos") && std::process::Command::new("open").arg("-a").arg(app).arg(path).status().is_ok_and(|s| s.success())
+    }
     fn save_prefs(&mut self, prefs: &Prefs) {
         if let Some(dir) = &self.dir {
             write_prefs(dir, prefs);

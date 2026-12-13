@@ -45,6 +45,8 @@ impl FigApp {
             async_control: crate::control_async::AsyncControl::default(),
             #[cfg(not(target_arch = "wasm32"))]
             chat: crate::chat::Chat::default(),
+            #[cfg(not(target_arch = "wasm32"))]
+            nexaphoto: Default::default(),
             control_waits: Default::default(),
             control_input: Vec::new(),
             frame_stats: frame_stats::FrameStats::default(),
@@ -246,6 +248,8 @@ impl FigApp {
         self.poll_dialog(&ctx);
         // Control requests run first so their results reflect this frame.
         crate::control::drain(self, &ctx);
+        #[cfg(not(target_arch = "wasm32"))]
+        crate::nexaphoto::poll(self, &ctx);
         windows::requests(self, &ctx);
         selection_spacing::sync(self, &ctx);
         let doc_uid = self.session.ds().ok().map(|d| d.uid);

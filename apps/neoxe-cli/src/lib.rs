@@ -178,12 +178,18 @@ fn publish_plugin(folder: &str, server: &str, key: Option<&str>, io: &mut Io) ->
 enum McpPlan {
     /// `--attach ADDR`: the app started with `--control`, its token read from the file it wrote.
     Attach { addr: String, timeout: Option<std::time::Duration> },
+    /// `--live`: the open app on its live port, connected at the first call.
+    Live { port: u16 },
     /// No window: a session of its own, confined to the roots given.
     Headless(neoxe_engine::file_access::Roots),
 }
 
 /// What `a` asks for.
 fn mcp_plan(a: &McpArgs) -> CliResult<McpPlan> {
+    if a.live {
+        let port = std::env::var("NEOXE_CONTROL_PORT").ok().and_then(|p| p.trim().parse().ok()).unwrap_or(live::LIVE_PORT);
+        return Ok(McpPlan::Live { port });
+    }
     if let Some(addr) = &a.attach {
         return Ok(McpPlan::Attach { addr: addr.clone(), timeout: a.timeout.map(std::time::Duration::from_secs) });
     }
@@ -207,6 +213,20 @@ fn mcp(plan: McpPlan, io: &mut Io) -> CliResult<i32> {
                 None => b,
             };
             (Box::new(b), None)
+        }
+        McpPlan::Live { port } => {
+            let app = live::control_app();
+            // The app keeps the token in this file across launches; the first of the two to run writes it.
+            let token = match app.client_token(port, None) {
+                Some(t) => t.token,
+                None => {
+                    let token = craft_control::server::new_token().ok_or_else(|| "no random token could be made".to_string())?;
+                    let file = app.token_path(port).ok_or_else(|| "no NeoXe settings folder for the token file".to_string())?;
+                    app.write_token_file(&file, &token).map_err(|e| format!("can't write {}: {e}", file.display()))?;
+                    token
+                }
+            };
+            (Box::new(neoxe_mcp::Attached::lazy(&format!("127.0.0.1:{port}")).with_token(token)), None)
         }
         McpPlan::Headless(roots) => (Box::new(neoxe_mcp::Headless::new()), Some(roots)),
     };
@@ -355,6 +375,7 @@ mod mcp_roots_tests {
         let own = |d: &[&str]| d.iter().map(|s| s.to_string()).collect();
         McpArgs {
             attach: attach.map(str::to_string),
+            live: false,
             headless,
             timeout: None,
             automation_allow_servers: Vec::new(),
@@ -399,6 +420,14 @@ mod mcp_roots_tests {
 
     // This machine's token file goes only to this machine's app, never to another host on the same
     // port.
+    #[test]
+    fn live_drives_the_open_app_on_its_live_port() {
+        let a = McpArgs { live: true, ..args(None, false, &[], &[]) };
+        if std::env::var_os("NEOXE_CONTROL_PORT").is_none() {
+            assert!(matches!(mcp_plan(&a), Ok(McpPlan::Live { port: crate::live::LIVE_PORT })));
+        }
+    }
+
     #[test]
     fn attach_sends_the_local_token_only_to_loopback() {
         let app = craft_control::auth::App { name: "NeoXe", data_dir: token_folder, env: |_| None, utc: |s| s.to_string(), default_port: 7979 };

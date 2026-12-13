@@ -10,13 +10,6 @@
   in a native app that opens instantly and works offline. Open source, and yours.
 </p>
 
-<p align="center">
-  <img alt="100% Rust" src="https://img.shields.io/badge/100%25-Rust-b7410e?style=flat-square&logo=rust">
-  <img alt="macOS · Windows · Linux · FreeBSD · Web" src="https://img.shields.io/badge/macOS%20%C2%B7%20Windows%20%C2%B7%20Linux%20%C2%B7%20FreeBSD%20%C2%B7%20Web-native-0EA5C6?style=flat-square">
-  <img alt="License: MIT OR Apache-2.0" src="https://img.shields.io/badge/license-MIT%20%2F%20Apache--2.0-3a3a3a?style=flat-square">
-  <img alt="Status: early alpha" src="https://img.shields.io/badge/status-early%20alpha-d69e2e?style=flat-square">
-</p>
-
 <br>
 
 <p align="center">
@@ -226,8 +219,6 @@ The desktop app also offers a loopback-only control channel (`neoxe --control <p
 ## Get started
 
 ```sh
-git clone https://github.com/deepak-Balakrishnan23/Neoxe
-cd Neoxe
 cargo run --release -p neoxe            # the desktop app
 cargo run --release -p neoxe-server     # the collaboration server (docs/server.md)
 cargo test --workspace                     # the test suite
@@ -246,19 +237,10 @@ If you clone it after a first build, run `cargo clean -p neoxe-text` once so the
 
 For the web build, install [trunk](https://trunkrs.dev/) and run `cargo xtask wasm`.
 
-New contributors: start with [`CONTRIBUTING.md`](CONTRIBUTING.md), then [`docs/`](docs/).
-
-The [latest GitHub release](https://github.com/deepak-Balakrishnan23/Neoxe/releases/latest) includes macOS
-(universal, signed and notarized), Windows (x64 and ARM64), Linux (AppImage, Debian, RPM, Flatpak, Arch
-Linux, and tarball), FreeBSD (x86_64 and ARM64), and web builds. Maintainers can find build,
-signing, and publication instructions in [`docs/releasing.md`](docs/releasing.md).
-
-Current prebuilt FreeBSD downloads require FreeBSD 15.1 or later; they are not compatible with FreeBSD 14.x.
-
-On macOS (11 Big Sur or later) and Linux, [Homebrew](https://brew.sh) installs the app, and `brew upgrade` keeps it current:
+To build a macOS installer (a drag-to-Applications DMG in `dist/`, ad-hoc signed unless `MACOS_SIGN_IDENTITY` is set; see [`docs/releasing.md`](docs/releasing.md)):
 
 ```sh
-brew install --cask neoxe
+packaging/macos/package.sh --arch aarch64
 ```
 
 > [!IMPORTANT]

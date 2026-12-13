@@ -83,6 +83,11 @@ pub trait Services {
     /// Show the file at `path` in the platform's file manager (Finder, Explorer), selected where the
     /// platform can.
     fn reveal_path(&mut self, _path: &std::path::Path) {}
+    /// Open the file at `path` in the installed app named `app` (macOS: `open -a`); false when
+    /// the platform can't or the app isn't there.
+    fn open_in_app(&mut self, _app: &str, _path: &std::path::Path) -> bool {
+        false
+    }
     /// The system asks for reduced motion (its accessibility setting).
     fn reduce_motion(&self) -> bool {
         false

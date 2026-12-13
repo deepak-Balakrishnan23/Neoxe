@@ -30,7 +30,6 @@ pub(crate) use export::{fig_exported, file_saved};
 pub use menu_input::MenuInput;
 use menu_input::menu_input_dialog;
 pub mod branch_ui;
-pub mod credits;
 pub mod import_report;
 pub mod missing_fonts;
 pub mod plugins_ui;
@@ -93,32 +92,10 @@ pub(crate) fn floating<'a>(title: &'a str, ctx: &Context) -> egui::Window<'a> {
         .frame(egui::Frame::window(&ctx.global_style()).fill(t.panel).inner_margin(egui::Margin::same(20)))
 }
 
-/// The About window's tabs.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum AboutTab {
-    #[default]
-    About,
-    Contributors,
-    Models,
-}
-
-impl AboutTab {
-    pub const ALL: [AboutTab; 3] = [AboutTab::About, AboutTab::Contributors, AboutTab::Models];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            AboutTab::About => tr("About"),
-            AboutTab::Contributors => tr("Contributors"),
-            AboutTab::Models => tr("Models"),
-        }
-    }
-}
-
-/// The About window's width, the same on every tab (the Contributors table needs the room).
+/// The About window's width.
 pub const ABOUT_WIDTH: f32 = 660.0;
 
-/// The About window's tab row, drawn like the Design / Prototype tabs of the right panel.
-/// A row of tabs (the About window's, the shortcuts panel's): the current one highlighted.
+/// A row of tabs (the shortcuts panel's), drawn like the Design / Prototype tabs of the right panel: the current one highlighted.
 pub(crate) fn tab_strip<T: Copy + PartialEq>(ui: &mut egui::Ui, t: &Tokens, tabs: &[T], label: fn(T) -> &'static str, current: &mut T) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 2.0;
@@ -230,13 +207,7 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
         let mut open = true;
         window(tr("About NeoXe"), ctx).open(&mut open).show(ctx, |ui| {
             ui.set_width(ABOUT_WIDTH);
-            tab_strip(ui, &t, &AboutTab::ALL, AboutTab::label, &mut app.ui.about_tab);
-            ui.add_space(12.0);
-            match app.ui.about_tab {
-                AboutTab::About => about_body(ui, &t),
-                AboutTab::Contributors => crate::credits::contributors_ui(ui),
-                AboutTab::Models => crate::credits::models_ui(ui),
-            }
+            about_body(ui, &t);
         });
         if !open {
             app.ui.about = false;

@@ -414,7 +414,11 @@ fn main() -> eframe::Result {
     };
     // The control channel is the stable app's (agents, automation): a Nightly never opens one,
     // and never inherits the environment variable that would.
-    let port = if nightly { None } else { args.control.or_else(|| std::env::var("NEOXE_CONTROL_PORT").ok().and_then(|p| p.parse().ok())) };
+    let chosen = args.control.or_else(|| std::env::var("NEOXE_CONTROL_PORT").ok().and_then(|p| p.parse().ok()));
+    // With no port chosen the app still listens on 7979 for `neoxe-cli mcp --live` (the Claude
+    // extension), like Figma's desktop MCP server.
+    let live = chosen.is_none();
+    let port = if nightly { None } else { chosen.or(Some(7979)) };
     // System fonts: index them in the background, then wake the UI (an idle window draws no frames)
     // to lay text out again with them.
     let ctx_slot: Arc<Mutex<Option<egui::Context>>> = Arc::new(Mutex::new(None));
@@ -536,7 +540,7 @@ fn main() -> eframe::Result {
     let mut control = None;
     if let Some(p) = port {
         let (q, slot, events) = (queue.clone(), ctx_slot.clone(), fig.session.events.clone());
-        match agents::serve_port(p, graphics::port_wait(), &mut |listener, token, roots| {
+        match agents::serve_port(p, if live { std::time::Duration::ZERO } else { graphics::port_wait() }, live, &mut |listener, token, roots| {
             control_server::serve_listener(listener, token, roots, q.clone(), slot.clone(), events.clone())
         }) {
             Ok(running) => {

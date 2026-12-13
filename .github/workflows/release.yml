@@ -21,12 +21,6 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # Regenerates contributors/contributors.json for the release commit; every build bundles it.
-  credits:
-    permissions:
-      contents: read
-      pull-requests: read
-    uses: storytold/craft-common-actions/.github/workflows/refresh-contributors.yml@main
   # The DMG round trip with an ad-hoc signed fixture (#387): no signing secrets.
   dmg-test:
     name: macOS DMG integrity
@@ -45,7 +39,7 @@ jobs:
       - name: Test signed fixture and installation copy
         run: bash packaging/macos/dmg-test.sh
   release:
-    needs: [credits, dmg-test]
+    needs: [dmg-test]
     permissions:
       contents: write
       packages: write
@@ -64,7 +58,6 @@ jobs:
       # crates/text/build.rs keeps the web allowlist small (Inter and Georgian).
       web-craft-fonts: true
       version: ${{ inputs.version }}
-      contributors-artifact: ${{ needs.credits.outputs.artifact-name }}
     secrets:
       APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
       APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}

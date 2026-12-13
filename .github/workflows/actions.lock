@@ -8,7 +8,6 @@ workflows:
         - 'storytold/craft-common-actions@main'
     '.github/workflows/ci.yml': []
     '.github/workflows/freebsd.yml': []
-    '.github/workflows/house-rules.yml': []
     '.github/workflows/lockfile.yml':
         - 'actions/checkout@v7.0.1'
         - 'step-security/harden-runner@v2.23.0'
@@ -22,7 +21,6 @@ workflows:
     '.github/workflows/nightly-sign.yml': []
     '.github/workflows/nightly.yml': []
     '.github/workflows/nix.yml': []
-    '.github/workflows/notify-services.yml': []
     '.github/workflows/packaging-lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'step-security/harden-runner@v2.23.0'

@@ -23,6 +23,8 @@ pub mod canvas;
 pub mod channel;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod chat;
+#[cfg(not(target_arch = "wasm32"))]
+mod nexaphoto;
 pub mod cjk;
 mod combo_menu;
 pub mod control;
@@ -477,7 +479,6 @@ use canvas::selection_spacing;
 pub use canvas::variant_add;
 pub use canvas::widget_bar;
 pub use dialogs::branch_ui;
-pub use dialogs::credits;
 pub use dialogs::import_report;
 pub use dialogs::missing_fonts;
 pub use dialogs::plugins_ui;
@@ -630,8 +631,6 @@ pub struct UiState {
     /// The Variables editor, when open.
     pub variables: Option<variables_panel::Editor>,
     pub about: bool,
-    /// The tab the About window shows.
-    pub about_tab: dialogs::AboutTab,
     pub preferences: bool,
     /// A menu command that needs a value before the engine can run it.
     pub menu_input: Option<dialogs::MenuInput>,
@@ -885,7 +884,6 @@ impl Default for UiState {
             actions_rect: None,
             variables: None,
             about: false,
-            about_tab: dialogs::AboutTab::About,
             preferences: false,
             menu_input: None,
             rename_file: false,
@@ -1037,6 +1035,9 @@ pub struct FigApp {
     /// The in-app agent's panel: its conversation, the provider settings and the worker thread.
     #[cfg(not(target_arch = "wasm32"))]
     pub chat: chat::Chat,
+    /// Images out for editing in NexaPhoto (Edit in NexaPhoto).
+    #[cfg(not(target_arch = "wasm32"))]
+    nexaphoto: nexaphoto::Edits,
     /// Windows a control request waits for: the window's pass count when the wait began and the
     /// app-clock time it began, to tell a window that stopped drawing ([`control::background`]).
     control_waits: std::collections::BTreeMap<u64, (u64, f64)>,

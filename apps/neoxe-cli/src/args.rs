@@ -262,9 +262,14 @@ pub struct McpArgs {
     /// PORT`; a bare port means 127.0.0.1:PORT. Refuses the automation roots
     #[arg(long, value_name = "PORT", value_parser = attach, conflicts_with_all = ["automation_read_root", "automation_write_root"])]
     pub attach: Option<String>,
+    /// Drive the NeoXe window you have open, like Figma's desktop MCP server: the app listens on
+    /// 127.0.0.1:7979 (NEOXE_CONTROL_PORT for another) whenever it runs, and each call connects,
+    /// so the app may start after this. What agents open or save stays inside ~/NeoXe
+    #[arg(long, conflicts_with_all = ["attach", "automation_read_root", "automation_write_root"])]
+    pub live: bool,
     /// A session without a window, confined to the automation roots (the default; kept for
     /// existing configurations)
-    #[arg(long, conflicts_with = "attach")]
+    #[arg(long, conflicts_with_all = ["attach", "live"])]
     pub headless: bool,
     /// How long the attached app may take over each request, in seconds (1–600; default 60)
     #[arg(long, value_name = "SECONDS", requires = "attach", value_parser = clap::value_parser!(u64).range(1..=600))]

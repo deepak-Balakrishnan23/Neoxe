@@ -1,0 +1,25 @@
+{
+  "manifest_version": "0.3",
+  "name": "neoxe",
+  "display_name": "NeoXe",
+  "version": "@VERSION@",
+  "description": "Drive the NeoXe app you have open: Claude's edits (frames, auto layout, components, vectors, text, every menu command) appear live in its window.",
+  "long_description": "Connects Claude to the running NeoXe desktop app, like Figma's desktop MCP server. Open NeoXe, then ask Claude to design in the open file, inspect layers and components, generate code from a selection or look at the canvas. Files Claude opens or saves by path stay inside ~/NeoXe. The app must be running.",
+  "author": {
+    "name": "NeoXe contributors"
+  },
+  "license": "MIT OR Apache-2.0",
+  "icon": "icon.png",
+  "keywords": ["design", "ui", "prototype", "vector", "figma"],
+  "server": {
+    "type": "binary",
+    "entry_point": "server/@BIN@",
+    "mcp_config": {
+      "command": "${__dirname}/server/@BIN@",
+      "args": ["mcp", "--live"]
+    }
+  },
+  "compatibility": {
+    "platforms": ["@PLATFORM@"]
+  }
+}

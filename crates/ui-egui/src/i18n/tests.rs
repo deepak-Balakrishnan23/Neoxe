@@ -703,7 +703,7 @@ fn traditional_chinese_is_a_draft_in_the_taiwan_design_terms() {
     assert!(matches!(lookup(zh, "Fill"), Some(Text::Plain("填色"))));
     assert!(matches!(lookup(zh, "Stroke"), Some(Text::Plain("邊框"))));
     assert!(matches!(lookup(zh, "Export"), Some(Text::Plain("匯出"))));
-    assert!(matches!(lookup(zh, "Version"), Some(Text::Plain("版本"))));
+    assert!(matches!(lookup(zh, "Page"), Some(Text::Plain("頁面"))));
     assert!(matches!(lookup(zh, "Prototype"), Some(Text::Plain("原型"))));
 }
 
