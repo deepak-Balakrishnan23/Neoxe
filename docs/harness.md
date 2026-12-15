@@ -82,8 +82,8 @@ offers a few example requests, or the connection choices when nothing is connect
 - **Screenshot check.** The agent can take a screenshot whenever it needs to. **Always check with
   a screenshot** in the composer's **+** menu (also Connections › Advanced) makes it take one
   after every answer that changed the canvas and fix what differs from the request.
-- **Skills.** Named instructions for a kind of work (`crates/agent/src/skills.rs`). Five come
-  with the app (mobile app screen, landing page, design review, design system setup, dark mode); the person's own are Markdown files in `agent-skills/` beside `agents.json`
+- **Skills.** Named instructions for a kind of work (`crates/agent/src/skills.rs`). Six come
+  with the app (mobile app screen, landing page, design review, design system setup, dark mode, make a plugin); the person's own are Markdown files in `agent-skills/` beside `agents.json`
   (`---` header with `name` and `description`, then the instructions), and one with a built-in
   skill's name replaces it. The book icon in the header opens the Skills screen: the list, a
   read-only view of a built-in skill (*Make a copy to edit*), and an editor (name, when to use
@@ -182,7 +182,15 @@ is under **Advanced** on the Connections screen. Switching model or connection i
 in the composer.
 
 Connections are stored in `<settings folder>/agents.json`, mode `0600` on Unix because the file
-holds API keys. A connection left with neither a key nor a model (an older, half-finished setup)
+holds API keys.
+
+**Connectors.** `connectors` in `agents.json` lists other MCP servers the command-line agents
+(Claude Code, Codex, OpenCode) may use beside NeoXe's tools, e.g. a docs, tickets or design-token
+service: `[{"name": "notion", "url": "https://…/mcp", "headers": {"Authorization": "Bearer …"},
+"enabled": true}]`. Only remote servers over HTTPS (or plain HTTP to this computer) are passed on,
+with names of letters, digits, `-` and `_` (not `neoxe`), so a connector never starts a program
+here; each program gets them in its own config form and may call their tools (Claude Code:
+`mcp__<name>`). API-key connections don't use them. A connection left with neither a key nor a model (an older, half-finished setup)
 is dropped when the file is read. Env vars are not read; a proxy environment variable is honoured
 by `ureq` as usual.
 

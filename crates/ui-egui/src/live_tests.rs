@@ -65,6 +65,8 @@ pub(crate) fn flat(shapes: &[egui::epaint::ClippedShape]) -> Vec<Shape> {
 impl Harness {
     pub(crate) fn new() -> (Self, NodeId) {
         let mut s = Session::new();
+        // The app ships without a server; these tests share through one.
+        s.prefs.publish_server = "wss://share.example/".into();
         let rect = id(&s.execute("shape.rectangle", &json!({"x": 100, "y": 100, "width": 200, "height": 100})).unwrap());
         s.execute("select.set", &json!({"ids": []})).unwrap();
         let events = Arc::new(Mutex::new(Vec::new()));

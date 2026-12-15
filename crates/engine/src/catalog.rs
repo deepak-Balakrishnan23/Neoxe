@@ -50,6 +50,12 @@ pub static MENU: &[MenuItem] = &[
     // NeoXe's own (in `OWN`): the prototype as one HTML file to open offline.
     m!("File", "Export prototype as HTML…", "file.exportPrototypeHtml"),
     m!("File", "Export selection as SVG…", "file.exportSvg"),
+    // NeoXe's own (in `OWN`): the page's timeline played out to a file.
+    m!("File/Export animation", "GIF…", "motion.exportGif"),
+    m!("File/Export animation", "MP4 video…", "motion.exportMp4"),
+    m!("File/Export animation", "WebM video…", "motion.exportWebm"),
+    m!("File/Export animation", "Animated SVG…", "motion.exportSvg"),
+    m!("File/Export animation", "Lottie…", "motion.exportLottie"),
     m!("File", SEP, ""),
     m!("File", "Duplicate", "file.duplicate"),
     m!("File", "Rename", "file.rename"),
@@ -65,6 +71,10 @@ pub static MENU: &[MenuItem] = &[
     m!("Edit/Copy as", "Copy as CSS", "edit.copyAsCss"),
     m!("Edit/Copy as", "Copy as SVG", "edit.copyAsSvg"),
     m!("Edit/Copy as", "Copy as PNG", "edit.copyAsPng"),
+    // NeoXe's own (in `OWN`): the selection's animation as code.
+    m!("Edit/Copy as", "Copy animation as CSS", "motion.copyCss"),
+    m!("Edit/Copy as", "Copy animation as React", "motion.copyReact"),
+    m!("Edit/Copy as", "Copy animation as JSON", "motion.copyJson"),
     m!("Edit/Copy as", "Copy link to selection", "edit.copyLink"),
     m!("Edit", "Cut", "edit.cut"),
     m!("Edit", "Copy", "edit.copy"),
@@ -315,7 +325,7 @@ pub fn items() -> impl Iterator<Item = &'static MenuItem> {
 
 /// Items the parity count leaves out (as it does the `collab.` ones): NeoXe's own, and the
 /// navigation bar's auto-hide, whose place in the reference menu isn't recorded here.
-const OWN: [&str; 11] = [
+const OWN: [&str; 19] = [
     "edit.duplicateAsInstances",
     "file.exportPrototypeHtml",
     "file.newFromTemplate",
@@ -327,6 +337,14 @@ const OWN: [&str; 11] = [
     "text.directionAuto",
     "view.autoHideNavBar",
     "pref.liveDrag",
+    "motion.exportGif",
+    "motion.exportMp4",
+    "motion.exportWebm",
+    "motion.exportSvg",
+    "motion.exportLottie",
+    "motion.copyCss",
+    "motion.copyReact",
+    "motion.copyJson",
 ];
 
 /// Coverage: (implemented, total, missing ids). `extra` lists ids implemented by the UI layer.

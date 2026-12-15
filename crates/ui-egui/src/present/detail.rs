@@ -127,6 +127,11 @@ impl DetailWorker {
     }
 
     /// The newest answer finished since the last poll.
+    /// Whether a request is still being rendered (or waiting): its answer hasn't been taken.
+    pub fn busy(&self) -> bool {
+        self.answered < self.submitted
+    }
+
     pub fn poll(&mut self) -> Option<Answer> {
         #[cfg(not(target_arch = "wasm32"))]
         let answer = self.rx.try_iter().last();

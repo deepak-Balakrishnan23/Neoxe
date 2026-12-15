@@ -517,8 +517,9 @@ fn main() -> eframe::Result {
     if session.docs.is_empty() && opens_new_file(first_run, port.is_some()) && !offered && session.restore.joining().next().is_none() {
         let _ = session.execute("file.new", &json!({}));
     }
-    if nightly {
-        // The Launcher keeps the Nightly on the version it installed.
+    if nightly || !neoxe_ui_egui::channel::checks_updates() {
+        // The Launcher keeps the Nightly on the version it installed; other builds check only
+        // when built with NEOXE_UPDATES (releases published).
         fig.disable_updates();
     } else {
         fig.set_startup_update_check(true);

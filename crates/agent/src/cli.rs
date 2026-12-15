@@ -120,6 +120,13 @@ pub struct Turn<'a> {
     pub workdir: &'a Path,
     /// Images the person attached to this request.
     pub images: &'a [crate::neutral::Image],
+    /// Other MCP servers it may use (only the usable ones are passed on).
+    pub connectors: &'a [crate::config::Connector],
+}
+
+/// The connectors that may be handed to an agent.
+fn usable(connectors: &[crate::config::Connector]) -> impl Iterator<Item = &crate::config::Connector> {
+    connectors.iter().filter(|c| c.usable())
 }
 
 /// The token's environment variable for Codex, which reads a bearer token from one.
@@ -134,15 +141,20 @@ pub fn command(turn: &Turn<'_>, files: &[PathBuf]) -> Command {
     cmd.current_dir(turn.workdir).stdin(if piped { Stdio::piped() } else { Stdio::null() }).stdout(Stdio::piped()).stderr(Stdio::piped());
     match turn.kind {
         ApiKind::ClaudeCode => {
-            let config = json!({"mcpServers": {"neoxe": {
+            let mut config = json!({"mcpServers": {"neoxe": {
                 "type": "http",
                 "url": turn.mcp_url,
                 "headers": {"Authorization": format!("Bearer {}", turn.mcp_token)},
             }}});
+            let mut allowed = vec!["mcp__neoxe".to_string()];
+            for c in usable(turn.connectors) {
+                config["mcpServers"][&c.name] = json!({"type": "http", "url": c.url.trim(), "headers": c.headers});
+                allowed.push(format!("mcp__{}", c.name));
+            }
             cmd.args(["-p", "--output-format", "stream-json", "--verbose", "--include-partial-messages"]);
-            // Only NeoXe's tools: no shell, no file edits, no other MCP servers.
+            // Only NeoXe's tools and the person's connectors: no shell, no file edits, no other MCP servers.
             cmd.args(["--strict-mcp-config", "--mcp-config"]).arg(config.to_string());
-            cmd.args(["--tools", "", "--allowedTools", "mcp__neoxe", "--disable-slash-commands"]);
+            cmd.args(["--tools", "", "--allowedTools"]).arg(allowed.join(",")).arg("--disable-slash-commands");
             cmd.arg("--append-system-prompt").arg(turn.system);
             if !turn.model.trim().is_empty() {
                 cmd.arg("--model").arg(turn.model.trim());
@@ -165,6 +177,13 @@ pub fn command(turn: &Turn<'_>, files: &[PathBuf]) -> Command {
             cmd.args(["--json", "--skip-git-repo-check", "--sandbox", "read-only"]);
             cmd.arg("-c").arg(format!("mcp_servers.neoxe.url={}", toml_string(turn.mcp_url)));
             cmd.arg("-c").arg(format!("mcp_servers.neoxe.bearer_token_env_var={}", toml_string(TOKEN_ENV)));
+            for c in usable(turn.connectors) {
+                cmd.arg("-c").arg(format!("mcp_servers.{}.url={}", c.name, toml_string(c.url.trim())));
+                if !c.headers.is_empty() {
+                    let headers: Vec<String> = c.headers.iter().map(|(k, v)| format!("{} = {}", toml_string(k), toml_string(v))).collect();
+                    cmd.arg("-c").arg(format!("mcp_servers.{}.http_headers={{ {} }}", c.name, headers.join(", ")));
+                }
+            }
             if !turn.model.trim().is_empty() {
                 cmd.arg("--model").arg(turn.model.trim());
             }
@@ -179,7 +198,7 @@ pub fn command(turn: &Turn<'_>, files: &[PathBuf]) -> Command {
             cmd.arg("--").arg(prompt);
         }
         ApiKind::OpenCode => {
-            let config = json!({
+            let mut config = json!({
                 "$schema": "https://opencode.ai/config.json",
                 "mcp": {"neoxe": {
                     "type": "remote",
@@ -194,6 +213,10 @@ pub fn command(turn: &Turn<'_>, files: &[PathBuf]) -> Command {
                     "tools": {"*": false, "neoxe_*": true},
                 }},
             });
+            for c in usable(turn.connectors) {
+                config["mcp"][&c.name] = json!({"type": "remote", "url": c.url.trim(), "enabled": true, "headers": c.headers});
+                config["agent"]["neoxe"]["tools"][format!("{}_*", c.name)] = json!(true);
+            }
             cmd.env("OPENCODE_CONFIG_CONTENT", config.to_string());
             cmd.args(["run", "--format", "json", "--agent", "neoxe"]);
             if !turn.model.trim().is_empty() {
@@ -602,6 +625,7 @@ mod tests {
             mcp_token: "t",
             workdir: &dir,
             images: &[],
+            connectors: &[],
         };
         let cmd = command(&turn, &[]);
         let args: Vec<String> = cmd.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
@@ -628,6 +652,7 @@ mod tests {
             mcp_token: "t",
             workdir: &dir,
             images: &[],
+            connectors: &[],
         };
         let args: Vec<String> = command(&turn, &[]).get_args().map(|a| a.to_string_lossy().into_owned()).collect();
         let at = |a: &str| args.iter().position(|x| x == a);
@@ -651,6 +676,7 @@ mod tests {
             mcp_token: "t",
             workdir: &dir,
             images: &images,
+            connectors: &[],
         };
         let args = |c: &Command| c.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
         let claude = args(&command(&turn, &[]));
@@ -663,5 +689,44 @@ mod tests {
         assert!(args(&command(&turn, std::slice::from_ref(&file))).windows(2).any(|w| w == ["--file", "/tmp/a.png"]));
         turn.kind = ApiKind::Codex;
         assert!(args(&command(&turn, std::slice::from_ref(&file))).windows(2).any(|w| w == ["--image", "/tmp/a.png"]));
+    }
+
+    #[test]
+    fn connectors_reach_each_program_and_unsafe_ones_dont() {
+        use crate::config::Connector;
+        let dir = std::env::temp_dir();
+        let c = |name: &str, url: &str| Connector { name: name.into(), url: url.into(), headers: [("Authorization".to_string(), "Bearer k".to_string())].into(), enabled: true };
+        let connectors = [c("notion", "https://mcp.notion.example/mcp"), c("plain", "http://example.com/mcp"), c("neoxe", "https://x.example/mcp"), c("bad name", "https://x.example/mcp")];
+        let mut turn = Turn {
+            kind: ApiKind::ClaudeCode,
+            program: Path::new("claude"),
+            model: "",
+            session: None,
+            prompt: "p",
+            system: "rules",
+            mcp_url: "http://127.0.0.1:1/mcp",
+            mcp_token: "t",
+            workdir: &dir,
+            images: &[],
+            connectors: &connectors,
+        };
+        let args = |c: &Command| c.get_args().map(|a| a.to_string_lossy().into_owned()).collect::<Vec<_>>();
+        let claude = args(&command(&turn, &[]));
+        let at = |flag: &str| claude.iter().position(|a| a == flag).map(|i| claude[i + 1].clone());
+        assert_eq!(at("--allowedTools").as_deref(), Some("mcp__neoxe,mcp__notion"), "only the HTTPS one with a fair name");
+        let config: Value = serde_json::from_str(&at("--mcp-config").unwrap()).unwrap();
+        assert_eq!(config.pointer("/mcpServers/notion/headers/Authorization").and_then(Value::as_str), Some("Bearer k"));
+        assert!(config.pointer("/mcpServers/plain").is_none());
+        assert!(config.pointer("/mcpServers/neoxe/url").and_then(Value::as_str) == Some("http://127.0.0.1:1/mcp"), "NeoXe's own stays");
+        turn.kind = ApiKind::Codex;
+        let codex = args(&command(&turn, &[]));
+        assert!(codex.iter().any(|a| a == "mcp_servers.notion.url=\"https://mcp.notion.example/mcp\""), "{codex:?}");
+        assert!(codex.iter().any(|a| a.starts_with("mcp_servers.notion.http_headers=")));
+        turn.kind = ApiKind::OpenCode;
+        let oc = command(&turn, &[]);
+        let env = oc.get_envs().find(|(k, _)| *k == "OPENCODE_CONFIG_CONTENT").and_then(|(_, v)| v).unwrap().to_string_lossy().into_owned();
+        let config: Value = serde_json::from_str(&env).unwrap();
+        assert_eq!(config.pointer("/mcp/notion/type").and_then(Value::as_str), Some("remote"));
+        assert_eq!(config.pointer("/agent/neoxe/tools/notion_*"), Some(&Value::Bool(true)));
     }
 }

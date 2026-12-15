@@ -252,11 +252,11 @@ NeoXe works offline: it has no account and no telemetry, and it contacts no serv
 share or join a file. Live sessions are a **preview**. Before you share anything that matters,
 know what sharing does:
 
-- **Share ▸ Online uploads the file to a server.** By default that is the public server at
-  `collab.craftapps.dev`; you can set another one, or your own, in Preferences (and a build can
-  ship without it: [`docs/releasing.md`](docs/releasing.md#the-default-server)). The file stays on
-  the server after you stop sharing, until you remove it (Share ▸ Advanced ▸ Remove from server…)
-  or nobody has opened it for a while (14 days on the default server), when the server deletes it.
+- **Share ▸ Online uploads the file to a server.** There is none by default: online sharing stays
+  off until you enter a server, such as your own ([`docs/server.md`](docs/server.md)), in
+  Preferences (a build can ship one: [`docs/releasing.md`](docs/releasing.md#the-default-server)).
+  The file stays on the server after you stop sharing, until you remove it (Share ▸ Advanced ▸
+  Remove from server…) or the server deletes it.
 - **It is not end-to-end encrypted.** The connection to the server is encrypted (TLS), but the
   server stores the file unencrypted and whoever runs the server can read it. Don't share
   confidential work through a server you don't trust; run your own

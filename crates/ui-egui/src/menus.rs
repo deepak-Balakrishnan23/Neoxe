@@ -120,6 +120,17 @@ pub fn invoke(app: &mut FigApp, id: &str) {
         "file.export" | "file.exportSvg" => app.ui.export_preview = true,
         "file.exportFramesPdf" => export_page_file(app, id, "pdf"),
         "file.exportPrototypeHtml" => export_page_file(app, id, "html"),
+        "motion.exportGif" => export_page_file(app, id, "gif"),
+        "motion.exportMp4" => export_page_file(app, id, "mp4"),
+        "motion.exportWebm" => export_page_file(app, id, "webm"),
+        "motion.exportSvg" => export_page_file(app, id, "svg"),
+        "motion.exportLottie" => export_page_file(app, id, "json"),
+        "motion.copyCss" | "motion.copyReact" | "motion.copyJson" => {
+            if let Some(code) = app.run(id, json!({})).and_then(|r| r["code"].as_str().map(str::to_string)) {
+                app.clipboard_set_text(&code);
+                app.toast(tr("Copied the animation as code"));
+            }
+        }
         "edit.copyAsCss" => {
             let ids = app.session.selection();
             if let (Some(first), Ok(doc)) = (ids.first(), app.session.doc()) {
@@ -599,8 +610,29 @@ pub fn popups(app: &mut FigApp, ctx: &egui::Context) {
                     entries.insert(at + 1, (tr("Vectorize"), "image.vectorize"));
                     if crop {
                         #[cfg(not(target_arch = "wasm32"))]
-                        entries.insert(at + 1, (tr("Edit in NexaPhoto"), "image.editInNexaPhoto"));
+                        {
+                            // NexaPhoto's tools, where its command-line tool is installed.
+                            if crate::nexaphoto::cli().is_some() {
+                                entries.insert(at + 1, (tr("Expand image"), "image.expand"));
+                                entries.insert(at + 1, (tr("Upscale image"), "image.upscale"));
+                                entries.insert(at + 1, (tr("Remove background"), "image.removeBackground"));
+                            }
+                            entries.insert(at + 1, (tr("Edit in NexaPhoto"), "image.editInNexaPhoto"));
+                        }
                         entries.insert(at + 1, (tr("Crop image"), "image.crop"));
+                    }
+                }
+                // One image layer selected with shapes drawn over it: erase what the shapes cover.
+                #[cfg(not(target_arch = "wasm32"))]
+                {
+                    let image_count =
+                        app.session.doc().ok().map_or(0, |doc| sel.iter().filter(|id| doc.node(**id).and_then(neoxe_engine::cmd::image::top_image_fill).is_some()).count());
+                    if sel.len() > 1
+                        && image_count == 1
+                        && crate::nexaphoto::cli().is_some()
+                        && let Some(at) = entries.iter().position(|e| e.1 == "object.mask")
+                    {
+                        entries.insert(at + 1, (tr("Erase under shapes"), "image.erase"));
                     }
                 }
                 // An instance's actions reach its main component: replace "Create component" with

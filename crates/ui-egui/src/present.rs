@@ -291,6 +291,10 @@ pub struct Presenter {
     scroll_anim: Option<ScrollAnim>,
     anim: Option<Anim>,
     anim_tex: Option<egui::TextureHandle>,
+    /// A transition inside a frame too big for one texture plays in the part in view only: for a
+    /// dissolve (or a move), that part before and after, rendered once (the transition's start,
+    /// the area, the two images).
+    anim_view: Option<(f64, neoxe_geom::Rect, egui::TextureHandle, egui::TextureHandle)>,
     temp: Option<Temp>,
     textures: HashMap<NodeId, FrameTex>,
     /// The part of the presented frame in view, drawn at device scale over the (capped) whole-frame
@@ -300,6 +304,10 @@ pub struct Presenter {
     /// last detail at that scale still covering the view).
     detail_asked: Option<detail::Asked>,
     detail_worker: Option<detail::DetailWorker>,
+    /// A frame too big for one texture redraws its whole-frame texture here after a change, off the
+    /// UI thread (the detail covers the view meanwhile); the last one asked.
+    base_asked: Option<detail::Asked>,
+    base_worker: Option<detail::DetailWorker>,
     /// The page area in view and the pixel scale it was drawn at last frame: a change is motion,
     /// which the detail waits out.
     last_view: Option<(neoxe_geom::Rect, f64)>,
@@ -391,11 +399,14 @@ impl Presenter {
             scroll_anim: None,
             anim: None,
             anim_tex: None,
+            anim_view: None,
             temp: None,
             textures: HashMap::new(),
             detail: None,
             detail_asked: None,
             detail_worker: None,
+            base_asked: None,
+            base_worker: None,
             last_view: None,
             bar_thumb: None,
             arrived: -1.0,

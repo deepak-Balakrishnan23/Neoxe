@@ -6,12 +6,12 @@ use super::{
 /// The server files are shared through online unless Preferences name another: the only place
 /// its address is written.
 ///
-/// A build can ship another one, or none: set `NEOXE_DEFAULT_SERVER` when compiling to a
-/// server's address (`wss://host/`), or to nothing (`NEOXE_DEFAULT_SERVER=`) for a build whose
-/// online sharing stays off until the user enters a server in Preferences.
+/// None by default: online sharing stays off until the user enters a server in Preferences
+/// (local-network sharing works either way). A build can ship one: set `NEOXE_DEFAULT_SERVER`
+/// when compiling to a server's address (`wss://host/`).
 pub const DEFAULT_SERVER: &str = match option_env!("NEOXE_DEFAULT_SERVER") {
     Some(server) => server,
-    None => "wss://collab.craftapps.dev/",
+    None => "",
 };
 
 /// Most selected ids one presence update carries (the rest aren't shown to others).

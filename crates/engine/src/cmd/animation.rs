@@ -19,29 +19,29 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
         spec!(
             "motion.keyframe",
             "Keyframe",
-            "{ids?, property?, time?, value?, all?} (adds a keyframe at `time`: `property`'s value there, `value` when given, or every track the layer already animates with `all`)",
+            "{ids?, property? (Position|Scale|Rotation|Width|Height|Opacity|Corner radius|Fill|Stroke|Stroke weight|Shadow X|Shadow Y|Shadow blur|Shadow color|Layer blur), time? (ms, default 0), value? ({\"Scalar\": n} | {\"Vec2\": {x, y}} | {\"Color\": \"#RRGGBB\"}), all?} (adds a keyframe at `time`: `property`'s value there, `value` when given, or every track the layer already animates with `all`)",
             true,
             keyframe_add
         ),
         spec!(
             "motion.keyframeMove",
             "Move keyframe",
-            "{node, property, time, to} (the keyframe at `time` goes to `to`, kept between its neighbours; returns the time it landed on)",
+            "{node, property, time (ms), to (ms)} (the keyframe at `time` goes to `to`, kept between its neighbours; returns the time it landed on)",
             true,
             keyframe_move
         ),
-        spec!("motion.keyframeDelete", "Delete keyframe", "{node, property, time}", true, keyframe_delete),
+        spec!("motion.keyframeDelete", "Delete keyframe", "{node, property, time (ms)}", true, keyframe_delete),
         spec!(
             "motion.keyframeEase",
             "Ease keyframe",
-            "{node, property, time, ease} (the easing of the segment that starts at the keyframe)",
+            "{node, property, time (ms), ease (Hold|Linear|EaseIn|EaseOut|EaseInOut|EaseInBack|EaseOutBack|EaseInOutBack|SpringGentle|SpringQuick|SpringBouncy|SpringSlow)} (the easing of the segment that starts at the keyframe)",
             true,
             keyframe_ease
         ),
         spec!(
             "motion.clip",
             "Add animation",
-            "{ids?, kind, mode?, time?} (a clip of `kind` on the selected layers, starting at `time`; returns each layer's clip id)",
+            "{ids?, kind, mode?, time? (ms)} (a clip of `kind` on the selected layers, starting at `time`; returns each layer's clip id)",
             true,
             clip_add
         ),
@@ -58,7 +58,7 @@ pub(crate) fn specs() -> Vec<CommandSpec> {
         spec!(
             "motion.timeline",
             "Motion timeline",
-            "{page?, duration?, fps?, loop?} (a page's timeline; a page back at the defaults leaves the document)",
+            "{page?, duration? (ms, default 2000), fps? (default 60), loop?} (a page's timeline; a page back at the defaults leaves the document)",
             true,
             motion_timeline
         ),
@@ -342,6 +342,25 @@ mod tests {
         assert!(s.doc().expect("doc").timelines.contains_key(&page));
         s.execute("motion.timeline", &json!({"duration": 2000, "fps": 60, "loop": false})).expect("reset");
         assert!(!s.doc().expect("doc").timelines.contains_key(&page), "a page at its defaults stays out of the file");
+    }
+
+    #[test]
+    fn a_main_components_motion_plays_in_its_instances() {
+        let mut s = Session::new();
+        let rect = s.execute("shape.rectangle", &json!({"x": 0, "y": 0, "width": 10, "height": 10})).expect("rect")["id"].clone();
+        let main = s.execute("component.create", &json!({"ids": [rect]})).expect("component")["id"].clone();
+        for (t, v) in [(0, 0.0), (1000, 1.0)] {
+            s.execute("motion.keyframe", &json!({"ids": [main], "property": "Opacity", "time": t, "value": {"Scalar": v}})).expect("key");
+        }
+        let inst = s.execute("instance.create", &json!({"component": main, "x": 100, "y": 0})).expect("instance");
+        let inst = neoxe_doc::NodeId(inst["id"].as_u64().or_else(|| inst["ids"][0].as_u64()).expect("instance id"));
+        let doc = s.doc().expect("doc");
+        let o = neoxe_doc::anim::motion::evaluate_node(doc.node(inst).expect("instance"), 500.0).opacity;
+        assert!(o.is_some_and(|o| (o - 0.5).abs() < 1e-6), "a copy plays its main's motion: {o:?}");
+        // An edit to the main's motion reaches the copies already placed.
+        s.execute("motion.keyframe", &json!({"ids": [main], "property": "Rotation", "time": 1000, "value": {"Scalar": 90}})).expect("key");
+        let doc = s.doc().expect("doc");
+        assert!(doc.node(inst).expect("instance").motion.track(neoxe_doc::anim::motion::AnimProperty::Rotation).is_some(), "the copy follows the edit");
     }
 
     #[test]

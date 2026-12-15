@@ -313,7 +313,8 @@ impl Presenter {
         // new detail every frame.
         let visible = visible.intersect(whole);
         let (t, clock) = self.frame_clock(ctx, doc, id, now);
-        let key = (self.rev, px.to_bits(), clock.map_or(0, |c| c.0));
+        let motion = motion_clock(ctx, doc, id, now - self.arrived);
+        let key = (self.rev, px.to_bits(), clock.map_or(0, |c| c.0) ^ motion.map_or(0, |(_, f)| (f + 1) << 40));
         let covers = |b: &neoxe_geom::Rect| b.x0 <= visible.x0 && b.y0 <= visible.y0 && b.x1 >= visible.x1 && b.y1 >= visible.y1;
         self.take_detail(ctx);
         let asked = self.detail_asked.is_some_and(|a| a.id == id && a.key == key && covers(&a.bounds));
@@ -321,8 +322,15 @@ impl Presenter {
         // No detail is needed (the frame now fits one texture, or none of it is in view): an
         // earlier one at this scale must not stand in over the whole-frame texture.
         let rect = detail_plan(whole, visible, px, side)?;
-        if !moving && !asked {
-            let ask = super::detail::Ask { doc: doc.clone(), id, rect, scale: texture_scale_for(rect, px, side), time: t };
+        // While the view moves (or the frame's motion plays) one render is kept in flight, so the
+        // sharp part follows the scroll a step behind instead of waiting for it to stop.
+        let busy = self.detail_worker.as_ref().is_some_and(super::detail::DetailWorker::busy);
+        if !asked && !((moving || motion.is_some()) && busy) {
+            let doc = match motion {
+                Some((ms, _)) => neoxe_doc::anim::motion::evaluate(doc, doc.page_of(id).unwrap_or(id), ms),
+                None => doc.clone(),
+            };
+            let ask = super::detail::Ask { doc, id, rect, scale: texture_scale_for(rect, px, side), time: t };
             let seq = self.detail_worker.get_or_insert_with(|| super::detail::DetailWorker::new(ctx)).submit(ask);
             self.detail_asked = Some(super::detail::Asked { seq, id, key, bounds: rect });
             self.take_detail(ctx);
@@ -349,6 +357,32 @@ impl Presenter {
         });
     }
 
+    /// The background worker's whole-frame texture, once the one asked last is ready.
+    fn take_base(&mut self, ctx: &egui::Context) {
+        let Some(answer) = self.base_worker.as_mut().and_then(super::detail::DetailWorker::poll) else { return };
+        let Some(super::detail::Asked { seq, id, key, bounds }) = self.base_asked else { return };
+        if answer.seq == seq
+            && let Some(img) = answer.image
+        {
+            let tex = ctx.load_texture(format!("present-{}", id.0), img, egui::TextureOptions::LINEAR);
+            self.textures.insert(id, FrameTex { key, tex, bounds });
+        }
+    }
+
+    /// Wait for the whole-frame texture asked last and take it (tests).
+    #[cfg(test)]
+    pub(super) fn settle_base(&mut self, ctx: &egui::Context) {
+        if let Some(answer) = self.base_worker.as_mut().and_then(super::detail::DetailWorker::wait) {
+            let Some(super::detail::Asked { seq, id, key, bounds }) = self.base_asked else { return };
+            if answer.seq == seq
+                && let Some(img) = answer.image
+            {
+                let tex = ctx.load_texture(format!("present-{}", id.0), img, egui::TextureOptions::LINEAR);
+                self.textures.insert(id, FrameTex { key, tex, bounds });
+            }
+        }
+    }
+
     /// Wait for the detail asked last and take it (tests: the worker renders on its own thread).
     #[cfg(test)]
     pub(super) fn settle_detail(&mut self, ctx: &egui::Context) {
@@ -359,20 +393,69 @@ impl Presenter {
 
     pub(super) fn texture(&mut self, ctx: &egui::Context, doc: &Document, id: NodeId, px_scale: f64, now: f64) -> Option<FrameTex> {
         let (t, clock) = self.frame_clock(ctx, doc, id, now);
-        let key = (self.rev, px_scale.to_bits(), clock.map_or(0, |c| c.0));
+        let mut motion = motion_clock(ctx, doc, id, now - self.arrived);
+        // A frame too big for one texture at this scale plays its motion in the sharp detail over
+        // the view: the capped whole-frame texture under it isn't re-rendered every motion frame.
+        if motion.is_some()
+            && let Some(b) = neoxe_render::export_bounds(doc, id)
+            && texture_scale(ctx, b, px_scale) < px_scale
+        {
+            motion = None;
+        }
+        let key = (self.rev, px_scale.to_bits(), clock.map_or(0, |c| c.0) ^ motion.map_or(0, |(_, f)| (f + 1) << 40));
         if let Some(t) = self.textures.get(&id)
             && t.key == key
         {
             return Some(t.clone());
         }
+        let played = motion.map(|(ms, _)| neoxe_doc::anim::motion::evaluate(doc, doc.page_of(id).unwrap_or(id), ms));
+        let doc = played.as_ref().unwrap_or(doc);
         let bounds = neoxe_render::export_bounds(doc, id)?;
-        let pix = neoxe_render::render_node_at(doc, id, texture_scale(ctx, bounds, px_scale), t)?;
+        let scale = texture_scale(ctx, bounds, px_scale);
+        // A frame too big for one texture shows its sharp detail over the view, so after a change
+        // (an interactive component's state, a timer) its whole-frame texture is redrawn off the UI
+        // thread, the last one showing until then: drawn here it held up the frame for a quarter
+        // of a second on a long page (#present-slow). Only a first one, or one at another scale, is.
+        if scale < px_scale
+            && let Some(old) = self.textures.get(&id).filter(|t| t.key.1 == key.1).cloned()
+        {
+            self.take_base(ctx);
+            if let Some(t) = self.textures.get(&id).filter(|t| t.key == key) {
+                return Some(t.clone());
+            }
+            let asked = self.base_asked.is_some_and(|a| a.id == id && a.key == key);
+            if !asked && !self.base_worker.as_ref().is_some_and(super::detail::DetailWorker::busy) {
+                let ask = super::detail::Ask { doc: doc.clone(), id, rect: bounds, scale, time: t };
+                let seq = self.base_worker.get_or_insert_with(|| super::detail::DetailWorker::new(ctx)).submit(ask);
+                self.base_asked = Some(super::detail::Asked { seq, id, key, bounds });
+                self.take_base(ctx);
+            }
+            return Some(self.textures.get(&id).cloned().unwrap_or(old));
+        }
+        let pix = neoxe_render::render_node_at(doc, id, scale, t)?;
         let img = crate::render_worker::screen_image(&pix, doc.color_profile);
         let tex = ctx.load_texture(format!("present-{}", id.0), img, egui::TextureOptions::LINEAR);
         let ft = FrameTex { key, tex, bounds };
         self.textures.insert(id, ft.clone());
         Some(ft)
     }
+}
+
+/// The page timeline playing in frame `id`, `secs` after it arrived: the time into the timeline
+/// (looping, or held at the end) and the timeline frame showing; `None` when nothing in the frame
+/// is animated. Asks for the next frame while it plays.
+pub(super) fn motion_clock(ctx: &egui::Context, doc: &Document, id: NodeId, secs: f64) -> Option<(f64, u64)> {
+    let page = doc.page_of(id)?;
+    if !doc.subtree(id).into_iter().any(|n| doc.node(n).is_some_and(|n| !n.motion.is_empty())) {
+        return None;
+    }
+    let tl = doc.timelines.get(&page).copied().unwrap_or_default();
+    let elapsed = (secs.max(0.0) * 1000.0) as f32;
+    let ms = tl.playback_time(elapsed);
+    if !tl.finished(elapsed) {
+        ctx.request_repaint_after(std::time::Duration::from_secs_f32(tl.frame_ms() / 1000.0));
+    }
+    Some((f64::from(ms), (ms / tl.frame_ms()) as u64))
 }
 
 /// The most pixels a presented frame's texture holds (bigger prototypes, at 100% or filling the

@@ -49,21 +49,27 @@ Windows and draft-release jobs declare `environment: release`; off the `release`
 environment refuses them (0 steps) and no release is created. The `version` input is applied with
 `xtask version set` before building, so the binaries report it too.
 
-## The default server
+## Update checks
 
-Share ▸ Online uses the server in Preferences, which starts as the public one built into the app
-(`neoxe_engine::live::DEFAULT_SERVER`). Distributions that would rather not ship that default
-set `NEOXE_DEFAULT_SERVER` when building: to their own server's address (`wss://host/`), or to
-nothing for a build with no default, where online sharing stays off until the user enters a
-server (sharing on the local network works either way):
+Help ▸ Check for updates and the check at startup look for GitHub releases of
+`deepak-Balakrishnan23/Neoxe` (`UPDATE_APP` in `crates/ui-egui/src/lib.rs`). They are off unless
+the build sets `NEOXE_UPDATES`, so builds made before any release is published don't check:
 
 ```sh
-NEOXE_DEFAULT_SERVER= cargo build --release -p neoxe          # no default server
+NEOXE_UPDATES=1 packaging/macos/package.sh --arch aarch64
+```
+
+## The default server
+
+Share ▸ Online uses the server in Preferences. NeoXe ships none (`neoxe_engine::live::DEFAULT_SERVER`
+is empty), so online sharing stays off until the user enters a server; sharing on the local network
+works either way. A distribution can build one in with `NEOXE_DEFAULT_SERVER`:
+
+```sh
 NEOXE_DEFAULT_SERVER=wss://design.example.org/ cargo build --release -p neoxe
 ```
 
-The release workflow leaves it unset. The public server's terms are in
-[`online-sharing-terms.md`](online-sharing-terms.md).
+The release workflow leaves it unset.
 
 ## The default font
 

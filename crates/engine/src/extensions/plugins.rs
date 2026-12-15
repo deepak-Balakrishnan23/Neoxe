@@ -496,7 +496,7 @@ fn load_from_disk(cmd: &str, path: &str) -> Result<(Manifest, String, Vec<u8>)> 
     let text = read_file(&file, neoxe_plugin::manifest::MAX_MANIFEST_BYTES)?;
     let text = String::from_utf8(text).map_err(|_| bad(cmd, "the manifest isn't UTF-8 text"))?;
     let manifest = Manifest::parse(&text).map_err(|e| bad(cmd, e))?;
-    let wasm = module_file(&file, &manifest)?;
+    let wasm = if manifest.is_steps() { Vec::new() } else { module_file(&file, &manifest)? };
     Ok((manifest, file.to_string_lossy().into_owned(), wasm))
 }
 
@@ -577,6 +577,9 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
             }
             .map_err(|e| bad(cmd, e))?;
             use base64::Engine as _;
+            if m.is_steps() {
+                return import_checked(s, p, m, None, Vec::new());
+            }
             let b64 = string(p, "wasm").ok_or_else(|| bad(cmd, "pass the module as `wasm` (base64) with `manifest`"))?;
             if b64.len() > Limits::default().module_bytes / 3 * 4 + 4 {
                 return Err(bad(cmd, "the module is too large"));
@@ -586,7 +589,14 @@ fn import(s: &mut Session, p: &Value) -> Result<Value> {
         }
         (None, None) => return Err(bad(cmd, "pass `path` (a neoxe-plugin.json or its folder), or `manifest` and `wasm`")),
     };
-    neoxe_plugin::check_module(&wasm, &Limits::default()).map_err(|e| plugin_error(&manifest.name, e))?;
+    if !manifest.is_steps() {
+        neoxe_plugin::check_module(&wasm, &Limits::default()).map_err(|e| plugin_error(&manifest.name, e))?;
+    }
+    import_checked(s, p, manifest, path, wasm)
+}
+
+fn import_checked(s: &mut Session, p: &Value, manifest: Manifest, path: Option<String>, wasm: Vec<u8>) -> Result<Value> {
+    let cmd = "plugin.import";
     let mut out = describe(s, &InstalledPlugin { manifest: manifest.clone(), path: path.clone(), source: None });
     if get(p, "check") == Some(&Value::Bool(true)) {
         out["loaded"] = json!(false);
@@ -663,6 +673,9 @@ pub fn run(s: &mut Session, id: &str, command: Option<&str>, params: &Value, fue
     let m = &p.manifest;
     let c = m.command(command).ok_or_else(|| bad(cmd, format!("{} has no command `{}`", m.name, command.unwrap_or_default())))?;
     let params = c.resolve_params(params).map_err(|e| bad(cmd, e))?;
+    if m.is_steps() {
+        return run_steps(s, m, c, params);
+    }
     let wasm = module_of(s, &p)?;
     let limits = limits(fuel);
     // The API the plugin was written for: a v1 plugin gets the input it always got.
@@ -677,6 +690,26 @@ pub fn run(s: &mut Session, id: &str, command: Option<&str>, params: &Value, fue
         None => {}
     }
     Ok(report(s, &m.id, &c.id, out))
+}
+
+/// Run a step plugin's command: its NeoXe commands in order, as one undo step, each checked as a
+/// WebAssembly plugin's call would be; a failing step undoes the ones before it.
+fn run_steps(s: &mut Session, m: &Manifest, c: &neoxe_plugin::manifest::PluginCommand, params: Value) -> Result<Value> {
+    let selection = json!(s.selection().iter().map(|i| i.0).collect::<Vec<_>>());
+    s.plugins.last = Some((m.id.clone(), c.id.clone(), params.clone()));
+    let label = if m.commands.len() > 1 { format!("{}: {}", m.name, c.label.trim_end_matches(['…', '.'])) } else { m.name.clone() };
+    let outputs = s.grouped(&label, |s| {
+        let mut host = EngineHost { s, manifest: m, saves: 0, requests: 0 };
+        let mut outputs = Vec::new();
+        for (i, step) in c.steps.iter().enumerate() {
+            let p = step.filled(&params, &selection);
+            let out = neoxe_plugin::Host::call(&mut host, &step.command, &p.to_string())
+                .map_err(|e| EngineError::Other(format!("{}: step {} (`{}`): {e}", m.name, i + 1, step.command)))?;
+            outputs.push(serde_json::from_str::<Value>(&out).unwrap_or(Value::String(out)));
+        }
+        Ok(outputs)
+    })?;
+    Ok(json!({"plugin": m.id, "command": c.id, "output": outputs.last(), "steps": outputs, "logs": [], "calls": outputs.len(), "fuel": 0, "panel": null}))
 }
 
 /// From plugin API 7 the input carries the time of the call, which the sandbox has no clock to read:

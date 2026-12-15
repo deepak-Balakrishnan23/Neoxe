@@ -566,3 +566,48 @@ fn reinstalling_under_an_existing_id_drops_the_old_settings() {
     install(&mut s, m, &script(&[], OnRefusal::Fail, ""));
     assert!(!s.prefs.plugin_settings.contains_key("org.test.reuse"), "{:?}", s.prefs.plugin_settings);
 }
+
+/// A step plugin (no module): what an agent writes. Its commands run NeoXe commands with the
+/// form's values filled in, as one undo step, under the same rules as a module's calls.
+#[test]
+fn a_step_plugin_runs_its_commands_as_one_undo_step() {
+    let mut s = Session::new();
+    let manifest = json!({
+        "id": "org.test.cards", "name": "Card row", "permissions": {"access": "write"},
+        "commands": [{
+            "id": "make", "label": "Make cards…",
+            "params": [{"name": "color", "type": "color", "default": "#E8572A"}, {"name": "title", "type": "text", "default": "Card"}],
+            "steps": [
+                {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 40, "height": 30, "name": "{title} A"}},
+                {"command": "fill.set", "params": {"color": "{color}"}},
+                {"command": "shape.rectangle", "params": {"x": 60, "y": 0, "width": 40, "height": 30, "name": "{title} B"}}
+            ]
+        }]
+    });
+    let r = ex(&mut s, "plugin.import", json!({"manifest": manifest}));
+    assert_eq!(r["loaded"], true);
+    let before = undo_len(&s);
+    let out = ex(&mut s, "plugin.run", json!({"id": "org.test.cards", "command": "make", "params": {"title": "Promo"}}));
+    assert_eq!(out["calls"], 3);
+    assert_eq!(layer_count(&s), 2);
+    assert_eq!(undo_len(&s), before + 1, "one undo step");
+    let doc = s.doc().unwrap();
+    let names: Vec<&str> = doc.node(s.ds().unwrap().page).unwrap().children.iter().map(|i| doc.node(*i).unwrap().name.as_str()).collect();
+    assert_eq!(names, ["Promo A", "Promo B"]);
+
+    // A refused step rolls the whole run back.
+    let bad = json!({"id": "org.test.bad", "name": "Bad", "permissions": {"access": "write"}, "commands": [{"id": "run", "label": "Run", "steps": [
+        {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 5, "height": 5}},
+        {"command": "image.place", "params": {"path": "/etc/hosts"}}
+    ]}]});
+    ex(&mut s, "plugin.import", json!({"manifest": bad}));
+    let e = s.execute("plugin.run", &json!({"id": "org.test.bad"})).unwrap_err().to_string();
+    assert!(e.contains("step 2") && e.contains("can't read files"), "{e}");
+    assert_eq!(layer_count(&s), 2);
+
+    // Steps need a plugin without a module, and a step plugin needs steps.
+    let mixed = json!({"id": "org.test.mixed", "name": "Mixed", "main": "m.wasm", "commands": [{"id": "run", "label": "Run", "steps": [{"command": "edit.copy"}]}]});
+    assert!(s.execute("plugin.import", &json!({"manifest": mixed, "wasm": ""})).is_err());
+    let empty = json!({"id": "org.test.empty", "name": "Empty", "commands": [{"id": "run", "label": "Run"}]});
+    assert!(s.execute("plugin.import", &json!({"manifest": empty})).is_err());
+}

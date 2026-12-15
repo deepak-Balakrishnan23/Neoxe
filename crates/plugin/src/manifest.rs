@@ -44,7 +44,9 @@ pub struct Manifest {
     /// Who made it, as they typed it (plugin directories show it; nothing checks it).
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub author: String,
-    /// The WebAssembly module, relative to the manifest (`plugin.wasm`).
+    /// The WebAssembly module, relative to the manifest (`plugin.wasm`). Empty for a step plugin,
+    /// whose commands list the NeoXe commands they run (see [`PluginCommand::steps`]).
+    #[serde(default, skip_serializing_if = "String::is_empty")]
     pub main: String,
     /// The plugin API version the plugin was written for (1 when not given; panels and settings
     /// need 2, widgets 3, `saveFile`, widget fields and property menus 4, the time 7, `libraries` 8,
@@ -211,6 +213,54 @@ pub struct PluginCommand {
     /// Parameters asked for before the command runs (a small form in the app).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub params: Vec<Param>,
+    /// A step plugin's command: NeoXe commands run in order as one undo step. In a step's
+    /// parameters a string `"{name}"` is the command's parameter `name` (its value, any type),
+    /// `"{selection}"` the ids selected when it started, and `{name}` inside longer text is
+    /// replaced by the value as text.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub steps: Vec<Step>,
+}
+
+/// One NeoXe command of a step plugin's command.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct Step {
+    pub command: String,
+    #[serde(default)]
+    pub params: Value,
+}
+
+/// Most steps in one command.
+pub const MAX_STEPS: usize = 200;
+
+impl Step {
+    /// This step's parameters with `{name}` placeholders filled from `params` and `selection`.
+    pub fn filled(&self, params: &Value, selection: &Value) -> Value {
+        fn fill(v: &Value, params: &Value, selection: &Value) -> Value {
+            let lookup = |name: &str| if name == "selection" { Some(selection.clone()) } else { params.get(name).cloned() };
+            match v {
+                Value::String(s) => {
+                    if let Some(name) = s.strip_prefix('{').and_then(|r| r.strip_suffix('}'))
+                        && !name.contains(['{', '}'])
+                        && let Some(found) = lookup(name)
+                    {
+                        return found;
+                    }
+                    let mut out = s.clone();
+                    if let Some(o) = params.as_object() {
+                        for (k, v) in o {
+                            let text = v.as_str().map_or_else(|| v.to_string(), str::to_string);
+                            out = out.replace(&format!("{{{k}}}"), &text);
+                        }
+                    }
+                    Value::String(out)
+                }
+                Value::Array(a) => Value::Array(a.iter().map(|x| fill(x, params, selection)).collect()),
+                Value::Object(o) => Value::Object(o.iter().map(|(k, x)| (k.clone(), fill(x, params, selection))).collect()),
+                other => other.clone(),
+            }
+        }
+        fill(&self.params, params, selection)
+    }
 }
 
 /// A command parameter: a form field in the app, a key of `params` everywhere.
@@ -443,6 +493,11 @@ impl Manifest {
         }
     }
 
+    /// Whether its commands are lists of NeoXe commands rather than a WebAssembly module's.
+    pub fn is_steps(&self) -> bool {
+        self.main.is_empty()
+    }
+
     /// Check every field and fill in the defaults (a `run` command when there is none).
     fn validated(mut self) -> Result<Manifest, String> {
         self.check().map_err(|e| format!("manifest: {e}"))?;
@@ -458,7 +513,17 @@ impl Manifest {
         self.version = clean("version", &self.version, 32)?;
         self.description = clean("description", &self.description, MAX_TEXT)?;
         self.author = clean("author", &self.author, MAX_NAME)?;
-        check_main(&self.main)?;
+        let steps = self.main.is_empty();
+        if steps {
+            if self.widget || self.permissions.network.is_some() || self.permissions.save_file {
+                return Err("a step plugin (no `main`) can't be a widget, reach the network or save files".into());
+            }
+            if self.commands.is_empty() {
+                return Err("give `main` (a .wasm module), or `commands` whose `steps` list NeoXe commands".into());
+            }
+        } else {
+            check_main(&self.main)?;
+        }
         if self.api == 0 || self.api > API_VERSION {
             return Err(format!("plugin API {} isn't supported (this NeoXe runs API {API_VERSION})", self.api));
         }
@@ -485,7 +550,7 @@ impl Manifest {
             net.check()?;
         }
         if self.commands.is_empty() && !self.widget {
-            self.commands.push(PluginCommand { id: "run".into(), label: "Run".into(), params: Vec::new() });
+            self.commands.push(PluginCommand { id: "run".into(), label: "Run".into(), params: Vec::new(), steps: Vec::new() });
         }
         if self.commands.len() > MAX_COMMANDS {
             return Err(format!("more than {MAX_COMMANDS} commands"));
@@ -510,6 +575,22 @@ impl Manifest {
             }
             if let Some(dup) = first_duplicate(c.params.iter().map(|p| p.name.as_str())) {
                 return Err(format!("command `{}` declares `{dup}` twice", c.id));
+            }
+            match (steps, c.steps.len()) {
+                (false, 0) => {}
+                (false, _) => return Err(format!("command `{}` has `steps`, which only a plugin without `main` runs", c.id)),
+                (true, 0) => return Err(format!("command `{}` has no `steps`", c.id)),
+                (true, n) if n > MAX_STEPS => return Err(format!("command `{}` has more than {MAX_STEPS} steps", c.id)),
+                (true, _) => {}
+            }
+            for st in &c.steps {
+                let ok = !st.command.is_empty() && st.command.len() <= MAX_ID && st.command.chars().all(|ch| ch.is_ascii_alphanumeric() || ch == '.' || ch == '_');
+                if !ok {
+                    return Err(format!("command `{}`: `{}` isn't a command id", c.id, truncate(&st.command)));
+                }
+                if !matches!(st.params, Value::Null | Value::Object(_)) {
+                    return Err(format!("command `{}`: a step's `params` is an object", c.id));
+                }
             }
         }
         Ok(())

@@ -4,8 +4,32 @@
     {
       "name": "neoxe-web",
       "runtimeExecutable": "python3",
-      "runtimeArgs": ["-I", "-m", "http.server", "8767", "--bind", "127.0.0.1", "--directory", "dist/web"],
+      "runtimeArgs": [
+        "-I",
+        "-m",
+        "http.server",
+        "8767",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "dist/web"
+      ],
       "port": 8767
+    },
+    {
+      "name": "proto-check",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-I",
+        "-m",
+        "http.server",
+        "8768",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "target/proto-check"
+      ],
+      "port": 8768
     }
   ]
 }

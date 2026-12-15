@@ -68,6 +68,8 @@ pub enum Command {
     },
     /// Switch the model (or endpoint) without losing the conversation.
     SetProvider(Provider),
+    /// The other MCP servers the command-line agents may use.
+    SetConnectors(Vec<config::Connector>),
     /// Move the conversation to another file (the next document's chat): the current one is
     /// saved first, then the new one is read if it exists.
     SetHistory(Option<std::path::PathBuf>),
@@ -155,6 +157,7 @@ impl Worker {
                         }
                     }
                     Command::SetProvider(p) => agent.set_provider(p),
+                    Command::SetConnectors(c) => agent.connectors = c,
                     Command::SetHistory(path) => {
                         if let Some(old) = history.as_ref() {
                             let _ = agent.save_history(old);
@@ -189,6 +192,10 @@ impl Worker {
 
     pub fn clear(&self) -> Result<(), String> {
         self.commands.send(Command::Clear).map_err(|_| "the agent thread stopped".to_string())
+    }
+
+    pub fn set_connectors(&self, connectors: Vec<config::Connector>) -> Result<(), String> {
+        self.commands.send(Command::SetConnectors(connectors)).map_err(|_| "the agent thread stopped".to_string())
     }
 
     pub fn set_provider(&self, provider: Provider) -> Result<(), String> {

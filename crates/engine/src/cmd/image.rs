@@ -69,13 +69,35 @@ pub fn specs() -> Vec<CommandSpec> {
             "Edit in NexaPhoto",
             "{ids? (one layer), target? (fill|stroke, default fill), index? (default its top image paint)} → {id, image}: the desktop app opens the image in NexaPhoto and puts each save made there back in this paint",
             false,
-            |s, p| {
-                let cmd = "image.editInNexaPhoto";
-                let [id] = req_targets(cmd, s, p)?[..] else { return Err(bad(cmd, "select one layer")) };
-                let image = data_key(s, &json!({"ids": [id], "target": get(p, "target"), "index": get(p, "index")}))?;
-                s.request_ui(cmd, json!({"id": id, "image": image}));
-                Ok(json!({"id": id, "image": image}))
-            }
+            |s, p| to_nexaphoto(s, p, "image.editInNexaPhoto")
+        ),
+        spec!(
+            "image.removeBackground",
+            "Remove background",
+            "{ids? (one layer)} → {id, image}: the desktop app has NexaPhoto find the subject of the layer's top image paint and make the rest transparent, then puts the result in that paint (one undo step)",
+            false,
+            |s, p| to_nexaphoto(s, p, "image.removeBackground")
+        ),
+        spec!(
+            "image.upscale",
+            "Upscale image",
+            "{ids? (one layer)} → {id, image}: the desktop app has NexaPhoto resample the layer's top image paint to twice its pixels, keeping detail, then puts the result in that paint (one undo step)",
+            false,
+            |s, p| to_nexaphoto(s, p, "image.upscale")
+        ),
+        spec!(
+            "image.expand",
+            "Expand image",
+            "{ids? (one layer, its image in Fill or Fit), by? (each side, a share of the image: default 0.25, 0.05-1)} → {id, image, by}: the desktop app has NexaPhoto grow the picture past its edges with content-aware fill, and the layer grows with it so the picture stays put",
+            false,
+            expand
+        ),
+        spec!(
+            "image.erase",
+            "Erase from image",
+            "{ids (an image layer and the rectangles or ellipses drawn over what to remove)} → {id, area: [x, y, width, height] (image pixels), ellipse, markers}: the desktop app has NexaPhoto fill the area with what surrounds it, then deletes the shapes",
+            false,
+            erase
         ),
         spec!("image.presets", "Image presets", "{} → {builtIn: [{id, label, filters}], saved: [{name, filters}]}", false, |s, _| {
             let built_in: Vec<Value> = ImageFilters::PRESETS.iter().map(|(id, label, f)| json!({"id": id, "label": label, "filters": f})).collect();
@@ -230,6 +252,77 @@ fn put_image(doc: &mut Document, ids: &[NodeId], stroke: bool, index: Option<usi
         changed += 1;
     }
     Ok(changed)
+}
+
+/// The image paint of layer `id` that NexaPhoto's area tools work on (its top image fill, in Fill
+/// or Fit, unrotated), with the image's pixel size.
+fn placed_image(s: &Session, cmd: &str, id: NodeId) -> Result<(neoxe_color::ImagePaint, f64, f64)> {
+    let n = s.doc()?.get(id)?;
+    let Some(PaintKind::Image(img)) = top_image_fill(n).and_then(|i| n.fills.get(i)).map(|f| &f.kind) else {
+        return Err(bad(cmd, "pick a layer with an image fill"));
+    };
+    if !matches!(img.scale_mode, ImageScaleMode::Fill | ImageScaleMode::Fit) || img.rotation.rem_euclid(4) != 0 {
+        return Err(bad(cmd, "works on an image in Fill or Fit, not cropped, tiled or turned"));
+    }
+    let file = crate::asset_handoff::image_file(s.doc()?, &img.image).map_err(|why| bad(cmd, why))?;
+    Ok((img.clone(), file.data.width as f64, file.data.height as f64))
+}
+
+fn expand(s: &mut Session, p: &Value) -> Result<Value> {
+    let cmd = "image.expand";
+    let [id] = req_targets(cmd, s, p)?[..] else { return Err(bad(cmd, "select one layer")) };
+    let (img, _, _) = placed_image(s, cmd, id)?;
+    let by = get(p, "by").and_then(f64_of).unwrap_or(0.25).clamp(0.05, 1.0);
+    s.request_ui(cmd, json!({"id": id, "image": img.image, "by": by}));
+    Ok(json!({"id": id, "image": img.image, "by": by}))
+}
+
+fn erase(s: &mut Session, p: &Value) -> Result<Value> {
+    let cmd = "image.erase";
+    let ids = req_targets(cmd, s, p)?;
+    let doc = s.doc()?;
+    let has_image = |i: &NodeId| doc.node(*i).is_some_and(|n| top_image_fill(n).is_some());
+    let images: Vec<NodeId> = ids.iter().copied().filter(has_image).collect();
+    let markers: Vec<NodeId> = ids.iter().copied().filter(|i| !has_image(i)).collect();
+    let (&[id], false) = (&images[..], markers.is_empty()) else {
+        return Err(bad(cmd, "select one image layer and the shapes drawn over what to remove"));
+    };
+    let (img, iw, ih) = placed_image(s, cmd, id)?;
+    let doc = s.doc()?;
+    let n = doc.get(id)?;
+    let area = erase_area(doc, id, &markers, &img, iw, ih, n.width, n.height).ok_or_else(|| bad(cmd, "the shapes don't cover any of the picture"))?;
+    let ellipse = markers.len() == 1 && doc.node(markers[0]).is_some_and(|m| matches!(m.kind, neoxe_doc::NodeKind::Ellipse { .. }));
+    let ids: Vec<u64> = markers.iter().map(|m| m.0).collect();
+    s.request_ui(cmd, json!({"id": id, "area": area, "ellipse": ellipse, "markers": ids}));
+    Ok(json!({"id": id, "area": area, "ellipse": ellipse, "markers": ids}))
+}
+
+/// The image pixels (x, y, width, height) under `markers` on image layer `id` (`w` × `h`), for an
+/// image of `iw` × `ih` drawn as `img` places it.
+#[allow(clippy::too_many_arguments)]
+fn erase_area(doc: &Document, id: NodeId, markers: &[NodeId], img: &neoxe_color::ImagePaint, iw: f64, ih: f64, w: f64, h: f64) -> Option<[u32; 4]> {
+    let to_local = doc.world_transform(id).inverse();
+    let c = img.placement_crop(iw, ih, w, h);
+    let (mut x0, mut y0, mut x1, mut y1) = (f64::MAX, f64::MAX, f64::MIN, f64::MIN);
+    for m in markers {
+        let b = doc.world_bounds(*m)?;
+        for (x, y) in [(b.x0, b.y0), (b.x1, b.y0), (b.x0, b.y1), (b.x1, b.y1)] {
+            let l = to_local * neoxe_geom::Point::new(x, y);
+            let (u, v) = (l.x / w.max(1e-6), l.y / h.max(1e-6));
+            let (px, py) = ((c[0] * u + c[2] * v + c[4]) * iw, (c[1] * u + c[3] * v + c[5]) * ih);
+            (x0, y0, x1, y1) = (x0.min(px), y0.min(py), x1.max(px), y1.max(py));
+        }
+    }
+    let (x0, y0, x1, y1) = (x0.max(0.0).floor(), y0.max(0.0).floor(), x1.min(iw).ceil(), y1.min(ih).ceil());
+    (x1 > x0 && y1 > y0).then(|| [x0 as u32, y0 as u32, (x1 - x0) as u32, (y1 - y0) as u32])
+}
+
+/// Hand one layer's image paint to the desktop app for NexaPhoto (`cmd` names what to do there).
+fn to_nexaphoto(s: &mut Session, p: &Value, cmd: &str) -> Result<Value> {
+    let [id] = req_targets(cmd, s, p)?[..] else { return Err(bad(cmd, "select one layer")) };
+    let image = data_key(s, &json!({"ids": [id], "target": get(p, "target"), "index": get(p, "index")}))?;
+    s.request_ui(cmd, json!({"id": id, "image": image}));
+    Ok(json!({"id": id, "image": image}))
 }
 
 pub(crate) fn data_key(s: &Session, p: &Value) -> Result<String> {

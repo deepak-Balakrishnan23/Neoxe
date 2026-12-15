@@ -622,6 +622,8 @@ mod place_crosshair_tests;
 #[cfg(test)]
 mod placed_image_size_tests;
 #[cfg(test)]
+mod image_area_tools_tests;
+#[cfg(test)]
 mod playground_tests;
 #[cfg(test)]
 mod plugin_clock_tests;

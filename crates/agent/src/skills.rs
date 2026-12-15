@@ -246,6 +246,19 @@ Measure first, then judge. NeoXe's own checker does the measuring; you do what i
 - Lower the saturation of bright brand colours a little; shadows become subtle borders or lighter surfaces.
 "#,
         ),
+        builtin(
+            "Make a plugin",
+            "Turning a repeatable task into a plugin the person can run again from the Plugins menu.",
+            r#"
+- Make a step plugin: a manifest with no `main`, whose commands list the NeoXe commands they run. Install it with run_command plugin.import {manifest: {...}} (no `wasm`).
+- Shape: {"id": "user.<short-name>", "name": "...", "description": "...", "permissions": {"access": "write"}, "commands": [{"id": "run", "label": "Name…", "params": [...], "steps": [{"command": "...", "params": {...}}]}]}. Use "access": "read" when it only reads.
+- params are the form shown before it runs: {"name", "label", "type": text|number|boolean|select|color|slider|list, "default", "options" (select/list), "min"/"max" (number/slider)}.
+- In a step's params "{name}" (the whole string) becomes that parameter's value, any type; "{selection}" the ids selected when it started; {name} inside longer text is replaced by the value as text.
+- Each step is one command from list_commands; new layers become the selection, so a following step without `ids` acts on them. All steps are one undo step; a refused step undoes the run.
+- Plugins can't read or write files, open dialogs or reach the network. Try the task by hand first, then write the steps from the commands that worked, run it once with plugin.run {id, command, params} and check the result with a screenshot.
+- Tell the person it is under Plugins ▸ <name>, and what it asks for.
+"#,
+        ),
     ]
 }
 

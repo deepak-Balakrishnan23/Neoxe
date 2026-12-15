@@ -78,6 +78,8 @@ pub struct Agent {
     cli_edited: Arc<AtomicBool>,
     /// The skills `load_skill` answers from.
     pub skills: crate::skills::SkillBook,
+    /// Other MCP servers a command-line agent may use.
+    pub connectors: Vec<crate::config::Connector>,
 }
 
 impl Agent {
@@ -105,6 +107,7 @@ impl Agent {
             endpoint: None,
             cli_edited: Arc::new(AtomicBool::new(false)),
             skills: Arc::new(std::sync::RwLock::new(crate::skills::builtins())),
+            connectors: Vec::new(),
         }
     }
 
@@ -318,6 +321,7 @@ impl Agent {
             mcp_token: &endpoint.token,
             workdir: &workdir,
             images,
+            connectors: &self.connectors,
         };
         let mut on_text = |t: &str| out(ChatEvent::Text(t.to_string()));
         let outcome = crate::cli::run(&turn, &mut on_text, cancel);

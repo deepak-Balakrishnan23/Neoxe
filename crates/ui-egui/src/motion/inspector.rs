@@ -85,6 +85,14 @@ pub fn panel(app: &mut FigApp, ui: &mut Ui, rect: Rect, t: &Tokens) {
         widgets::section_header(ui, tr("Appearance"), &[], false);
         appearance_body(app, ui, layer, t);
         widgets::separator(ui);
+        let shaded = app.session.doc().ok().and_then(|d| d.node(layer)).is_some_and(|n| {
+            n.effects.iter().any(|e| matches!(e.kind, neoxe_doc::EffectKind::Noise(_) | neoxe_doc::EffectKind::Glass(_)))
+        });
+        if shaded {
+            widgets::section_header(ui, tr("Shader"), &[], false);
+            shader_body(app, ui, layer, t);
+            widgets::separator(ui);
+        }
         // Fill, Stroke and Effects are the Design panel's own rows: the same colour picker, style
         // chips and effect list, so there is nothing to re-implement here.
         let (doc, sel) = {
@@ -196,6 +204,40 @@ fn transform_body(app: &mut FigApp, ui: &mut Ui, layer: NodeId, t: &Tokens) {
         field(app, ui, layer, AnimProperty::Rotation, 0, "°", col);
         diamond(app, ui, layer, AnimProperty::Rotation, t);
     });
+    // 3D: a tilt about the layer's own axes (a card flip).
+    widgets::sublabels(ui, tr("3D rotation"), None);
+    let half = col - 16.0;
+    row(ui, ROW_H, |ui| {
+        field(app, ui, layer, AnimProperty::RotateX, 0, "X", half);
+        diamond(app, ui, layer, AnimProperty::RotateX, t);
+        field(app, ui, layer, AnimProperty::RotateY, 0, "Y", half);
+        diamond(app, ui, layer, AnimProperty::RotateY, t);
+    });
+}
+
+/// The shader effects' numbers, for a layer with a noise or glass effect (added in Effects).
+fn shader_body(app: &mut FigApp, ui: &mut Ui, layer: NodeId, t: &Tokens) {
+    let effects = app.session.doc().ok().and_then(|d| d.node(layer)).map(|n| n.effects.clone()).unwrap_or_default();
+    let has = |f: fn(&neoxe_doc::EffectKind) -> bool| effects.iter().any(|e| f(&e.kind));
+    let col = widgets::col_width(ui.available_width()) - 16.0;
+    if has(|k| matches!(k, neoxe_doc::EffectKind::Noise(_))) {
+        widgets::sublabels(ui, tr("Noise density"), Some(tr("Noise size")));
+        row(ui, ROW_H, |ui| {
+            field(app, ui, layer, AnimProperty::NoiseDensity, 0, "%", col);
+            diamond(app, ui, layer, AnimProperty::NoiseDensity, t);
+            field(app, ui, layer, AnimProperty::NoiseSize, 0, "S", col);
+            diamond(app, ui, layer, AnimProperty::NoiseSize, t);
+        });
+    }
+    if has(|k| matches!(k, neoxe_doc::EffectKind::Glass(_))) {
+        widgets::sublabels(ui, tr("Glass refraction"), Some(tr("Glass light angle")));
+        row(ui, ROW_H, |ui| {
+            field(app, ui, layer, AnimProperty::GlassRefraction, 0, "%", col);
+            diamond(app, ui, layer, AnimProperty::GlassRefraction, t);
+            field(app, ui, layer, AnimProperty::GlassLight, 0, "°", col);
+            diamond(app, ui, layer, AnimProperty::GlassLight, t);
+        });
+    }
 }
 
 fn layout_body(app: &mut FigApp, ui: &mut Ui, layer: NodeId, t: &Tokens) {

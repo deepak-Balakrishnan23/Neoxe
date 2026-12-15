@@ -17,6 +17,7 @@ neoxe-layout = { workspace = true }
 neoxe-text = { workspace = true }
 neoxe-pathops = { workspace = true }
 neoxe-render = { workspace = true }
+craft-gif = { workspace = true }
 neoxe-format = { workspace = true }
 neoxe-svg = { workspace = true }
 neoxe-pdf = { workspace = true }

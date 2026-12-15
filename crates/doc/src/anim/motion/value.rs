@@ -39,6 +39,19 @@ pub enum AnimProperty {
     ShadowColor,
     /// Radius of the first layer blur.
     BlurRadius,
+    /// Tilt about the layer's horizontal axis, degrees (3D; 0 = flat). Motion only: the layer
+    /// itself has no static tilt.
+    RotateX,
+    /// Tilt about the layer's vertical axis, degrees (3D; 0 = flat).
+    RotateY,
+    /// Share of grains the first noise effect draws (0–1).
+    NoiseDensity,
+    /// Grain size of the first noise effect (px).
+    NoiseSize,
+    /// How strongly the first glass effect bends the backdrop (0–1).
+    GlassRefraction,
+    /// Light direction of the first glass effect (degrees clockwise from the top).
+    GlassLight,
 }
 
 /// The shape of an [`AnimValue`] a property takes.
@@ -51,7 +64,7 @@ pub enum ValueKind {
 
 impl AnimProperty {
     /// Every property in inspector order (Transform, Layout, Appearance, Fill, Stroke, Effects).
-    pub const ALL: [AnimProperty; 15] = [
+    pub const ALL: [AnimProperty; 21] = [
         AnimProperty::Position,
         AnimProperty::Scale,
         AnimProperty::Rotation,
@@ -67,6 +80,12 @@ impl AnimProperty {
         AnimProperty::ShadowBlur,
         AnimProperty::ShadowColor,
         AnimProperty::BlurRadius,
+        AnimProperty::RotateX,
+        AnimProperty::RotateY,
+        AnimProperty::NoiseDensity,
+        AnimProperty::NoiseSize,
+        AnimProperty::GlassRefraction,
+        AnimProperty::GlassLight,
     ];
 
     /// Label of the timeline's property row.
@@ -87,6 +106,12 @@ impl AnimProperty {
             AnimProperty::ShadowBlur => "Shadow blur",
             AnimProperty::ShadowColor => "Shadow color",
             AnimProperty::BlurRadius => "Layer blur",
+            AnimProperty::RotateX => "Rotate X",
+            AnimProperty::RotateY => "Rotate Y",
+            AnimProperty::NoiseDensity => "Noise density",
+            AnimProperty::NoiseSize => "Noise size",
+            AnimProperty::GlassRefraction => "Glass refraction",
+            AnimProperty::GlassLight => "Glass light angle",
         }
     }
 
@@ -102,7 +127,7 @@ impl AnimProperty {
     /// scale which display as percentages, else 1).
     pub fn display_factor(&self) -> f64 {
         match self {
-            AnimProperty::Opacity | AnimProperty::Scale => 100.0,
+            AnimProperty::Opacity | AnimProperty::Scale | AnimProperty::NoiseDensity | AnimProperty::GlassRefraction => 100.0,
             _ => 1.0,
         }
     }
@@ -110,8 +135,8 @@ impl AnimProperty {
     /// Unit suffix of the displayed value ("px", "%", "°"; empty for colours).
     pub fn unit(&self) -> &'static str {
         match self {
-            AnimProperty::Opacity | AnimProperty::Scale => "%",
-            AnimProperty::Rotation => "°",
+            AnimProperty::Opacity | AnimProperty::Scale | AnimProperty::NoiseDensity | AnimProperty::GlassRefraction => "%",
+            AnimProperty::Rotation | AnimProperty::RotateX | AnimProperty::RotateY | AnimProperty::GlassLight => "°",
             AnimProperty::FillColor | AnimProperty::StrokeColor | AnimProperty::ShadowColor => "",
             _ => "px",
         }

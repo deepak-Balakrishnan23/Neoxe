@@ -327,6 +327,31 @@ does, but there is no folder to keep a plugin in, so it lasts as long as the pag
 | `commands` | The menu commands, each `{id, label, params?}`. Without any, the plugin has one, `run`, unless it's a widget (a widget needs no command). |
 | `params[]` | `{name, label?, type, default?, options?, min?, max?}`; `type` is `text`, `number` (clamped to `min`/`max`), `boolean`, `select` (one of `options`, a menu), `list` (one of `options`, shown as a list), `slider` (a number between `min` and `max`, both required, shown as a slider with its value beside it) or `color` (hex, `#RRGGBB` or `#RRGGBBAA`). A default that doesn't fit is dropped. |
 
+## Step plugins
+
+A manifest without `main` is a step plugin: each command lists the NeoXe commands it runs, with no
+WebAssembly module to build. The agent's *Make a plugin* skill writes these, so a task done once in
+the Agent panel can become a menu item.
+
+```json
+{"id": "user.card-row", "name": "Card row", "permissions": {"access": "write"},
+ "commands": [{"id": "run", "label": "Card row…",
+   "params": [{"name": "title", "type": "text", "default": "Card"}, {"name": "color", "type": "color", "default": "#E8572A"}],
+   "steps": [
+     {"command": "shape.rectangle", "params": {"x": 0, "y": 0, "width": 160, "height": 100, "name": "{title}"}},
+     {"command": "fill.set", "params": {"color": "{color}"}}
+   ]}]}
+```
+
+Import it with `plugin.import {manifest}` (no `wasm`) or from a folder holding just
+`neoxe-plugin.json`. In a step's `params`, a string that is exactly `"{name}"` becomes the
+parameter's value (any type), `"{selection}"` the ids selected when the command started, and
+`{name}` inside longer text is replaced by the value as text. The steps run in order as one undo
+step, each checked like a module's call (permissions, the commands plugins can't use, no files);
+a refused or failing step undoes the run and the error names the step. Up to 200 steps a command.
+A step plugin can't be a widget, reach the network or save files, and the manifest it was imported
+from is all it needs, so it keeps working after a restart.
+
 ## Reading images
 
 A plugin can't read files, but it can read the images the document holds: `image.data {image}` (the

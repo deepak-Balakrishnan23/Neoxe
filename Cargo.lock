@@ -4789,6 +4789,7 @@ dependencies = [
  "craft-docpath",
  "craft-font-catalog",
  "craft-font-store",
+ "craft-gif",
  "craft-heif",
  "craft-raw",
  "deunicode",

@@ -31,6 +31,12 @@ pub fn is_nightly() -> bool {
     channel().nightly
 }
 
+/// Whether this build checks for app updates: only one built with `NEOXE_UPDATES` set, once
+/// releases are published where `UPDATE_APP` looks, and never the Nightly.
+pub fn checks_updates() -> bool {
+    option_env!("NEOXE_UPDATES").is_some() && !is_nightly()
+}
+
 /// The app's name: the window title, About and the launcher's dialog say "NeoXe Nightly" for
 /// the Nightly build, so a window is never mistaken for the stable app's.
 pub fn name() -> &'static str {

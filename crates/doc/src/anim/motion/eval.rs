@@ -45,6 +45,14 @@ pub struct EvaluatedNode {
     pub shadow_color: Option<Color>,
     /// Radius of the first layer blur.
     pub blur_radius: Option<f64>,
+    /// 3D tilt, degrees.
+    pub rotate_x: Option<f64>,
+    pub rotate_y: Option<f64>,
+    /// The first noise effect's density and grain size, the first glass effect's refraction and light.
+    pub noise_density: Option<f64>,
+    pub noise_size: Option<f64>,
+    pub glass_refraction: Option<f64>,
+    pub glass_light: Option<f64>,
 }
 
 impl EvaluatedNode {
@@ -70,6 +78,12 @@ impl EvaluatedNode {
             AnimProperty::ShadowBlur => AnimValue::Scalar(self.shadow_blur?),
             AnimProperty::ShadowColor => AnimValue::Color(self.shadow_color?),
             AnimProperty::BlurRadius => AnimValue::Scalar(self.blur_radius?),
+            AnimProperty::RotateX => AnimValue::Scalar(self.rotate_x?),
+            AnimProperty::RotateY => AnimValue::Scalar(self.rotate_y?),
+            AnimProperty::NoiseDensity => AnimValue::Scalar(self.noise_density?),
+            AnimProperty::NoiseSize => AnimValue::Scalar(self.noise_size?),
+            AnimProperty::GlassRefraction => AnimValue::Scalar(self.glass_refraction?),
+            AnimProperty::GlassLight => AnimValue::Scalar(self.glass_light?),
         })
     }
 
@@ -91,6 +105,12 @@ impl EvaluatedNode {
             (AnimProperty::ShadowBlur, AnimValue::Scalar(v)) => self.shadow_blur = Some(v),
             (AnimProperty::ShadowColor, AnimValue::Color(v)) => self.shadow_color = Some(v),
             (AnimProperty::BlurRadius, AnimValue::Scalar(v)) => self.blur_radius = Some(v),
+            (AnimProperty::RotateX, AnimValue::Scalar(v)) => self.rotate_x = Some(v),
+            (AnimProperty::RotateY, AnimValue::Scalar(v)) => self.rotate_y = Some(v),
+            (AnimProperty::NoiseDensity, AnimValue::Scalar(v)) => self.noise_density = Some(v),
+            (AnimProperty::NoiseSize, AnimValue::Scalar(v)) => self.noise_size = Some(v),
+            (AnimProperty::GlassRefraction, AnimValue::Scalar(v)) => self.glass_refraction = Some(v),
+            (AnimProperty::GlassLight, AnimValue::Scalar(v)) => self.glass_light = Some(v),
             _ => {}
         }
     }
@@ -137,8 +157,33 @@ impl EvaluatedNode {
         {
             b.radius = r.max(0.0);
         }
-        let transform_touched =
-            self.position.is_some() || self.scale.is_some() || self.rotation.is_some() || self.width.is_some() || self.height.is_some();
+        if let Some(i) = first_effect(&base.effects, |k| matches!(k, EffectKind::Noise(_)))
+            && let Some(Effect { kind: EffectKind::Noise(n), .. }) = out.effects.get_mut(i)
+        {
+            if let Some(v) = self.noise_density.filter(|v| v.is_finite()) {
+                n.density = v.clamp(0.0, 1.0);
+            }
+            if let Some(v) = self.noise_size.filter(|v| v.is_finite()) {
+                n.size = v.max(0.01);
+            }
+        }
+        if let Some(i) = first_effect(&base.effects, |k| matches!(k, EffectKind::Glass(_)))
+            && let Some(Effect { kind: EffectKind::Glass(g), .. }) = out.effects.get_mut(i)
+        {
+            if let Some(v) = self.glass_refraction.filter(|v| v.is_finite()) {
+                g.refraction = v.clamp(0.0, 1.0);
+            }
+            if let Some(v) = self.glass_light.filter(|v| v.is_finite()) {
+                g.light_angle = v.rem_euclid(360.0);
+            }
+        }
+        let transform_touched = self.position.is_some()
+            || self.scale.is_some()
+            || self.rotation.is_some()
+            || self.width.is_some()
+            || self.height.is_some()
+            || self.rotate_x.is_some()
+            || self.rotate_y.is_some();
         if !transform_touched {
             return;
         }
@@ -153,12 +198,23 @@ impl EvaluatedNode {
         let k = self.scale.filter(|s| s.x.is_finite() && s.y.is_finite()).unwrap_or(Vec2::new(1.0, 1.0));
         let c = base.transform.as_coeffs();
         let linear = Affine::new([c[0], c[1], c[2], c[3], 0.0, 0.0]);
-        let l = Affine::rotate(dtheta) * linear * Affine::scale_non_uniform(k.x, k.y);
+        let l = Affine::rotate(dtheta) * linear * Affine::scale_non_uniform(k.x, k.y) * tilt(self.rotate_x, self.rotate_y);
         let lc = l.as_coeffs();
         let h = Vec2::new(size.x * 0.5, size.y * 0.5);
         out.transform =
             Affine::new([lc[0], lc[1], lc[2], lc[3], pos.x + h.x - (lc[0] * h.x + lc[2] * h.y), pos.y + h.y - (lc[1] * h.x + lc[3] * h.y)]);
     }
+}
+
+/// The 3D tilt (rotate Y, then X) seen head-on, as a flat transform about the layer's centre.
+/// shortcut: orthographic (no perspective foreshortening); a projective renderer would add depth.
+fn tilt(rx: Option<f64>, ry: Option<f64>) -> Affine {
+    let (x, y) = (rx.filter(|v| v.is_finite()).unwrap_or(0.0).to_radians(), ry.filter(|v| v.is_finite()).unwrap_or(0.0).to_radians());
+    Affine::new([y.cos(), x.sin() * y.sin(), 0.0, x.cos(), 0.0, 0.0])
+}
+
+fn first_effect(effects: &[Effect], kind: impl Fn(&EffectKind) -> bool) -> Option<usize> {
+    effects.iter().position(|e| kind(&e.kind))
 }
 
 fn first_solid(paints: &[neoxe_color::Paint]) -> Option<usize> {
@@ -225,6 +281,19 @@ pub fn base_value(node: &Node, property: AnimProperty) -> Option<AnimValue> {
                 return None;
             };
             AnimValue::Scalar(*radius)
+        }
+        AnimProperty::RotateX | AnimProperty::RotateY => AnimValue::Scalar(0.0),
+        AnimProperty::NoiseDensity | AnimProperty::NoiseSize => {
+            let Effect { kind: EffectKind::Noise(n), .. } = node.effects.get(first_effect(&node.effects, |k| matches!(k, EffectKind::Noise(_)))?)? else {
+                return None;
+            };
+            AnimValue::Scalar(if property == AnimProperty::NoiseDensity { n.density } else { n.size })
+        }
+        AnimProperty::GlassRefraction | AnimProperty::GlassLight => {
+            let Effect { kind: EffectKind::Glass(g), .. } = node.effects.get(first_effect(&node.effects, |k| matches!(k, EffectKind::Glass(_)))?)? else {
+                return None;
+            };
+            AnimValue::Scalar(if property == AnimProperty::GlassRefraction { g.refraction } else { g.light_angle })
         }
     })
 }
@@ -371,7 +440,12 @@ mod tests {
         n.fills = vec![neoxe_color::Paint::solid(Color::new(1.0, 0.0, 0.0, 1.0))];
         n.strokes = vec![neoxe_color::Paint::solid(Color::new(0.0, 0.0, 1.0, 1.0))];
         n.stroke.weight = 2.0;
-        n.effects = vec![Effect::drop_shadow(), Effect::layer_blur()];
+        n.effects = vec![
+            Effect::drop_shadow(),
+            Effect::layer_blur(),
+            Effect { kind: crate::EffectKind::Noise(Default::default()), visible: true },
+            Effect { kind: crate::EffectKind::Glass(Default::default()), visible: true },
+        ];
         for prop in AnimProperty::ALL {
             let from = base_value(n, prop).unwrap_or_else(|| panic!("{prop:?} reads back from the layer"));
             let to = match from {
@@ -385,11 +459,28 @@ mod tests {
         }
         let out = evaluate(&d, page, 1000.0);
         let (before, after) = (d.node(id).unwrap(), out.node(id).unwrap());
-        // Scale reads back as 1 against the layer's own transform, so it has no base to compare.
-        for prop in AnimProperty::ALL.into_iter().filter(|p| *p != AnimProperty::Scale) {
+        // Scale and the 3D tilt read back as 1 and 0 against the layer's own transform, so they have
+        // no base to compare.
+        let flat = [AnimProperty::Scale, AnimProperty::RotateX, AnimProperty::RotateY];
+        for prop in AnimProperty::ALL.into_iter().filter(|p| !flat.contains(p)) {
             assert_ne!(base_value(before, prop), base_value(after, prop), "{prop:?} moved to its key");
         }
         assert_eq!(base_value(before, AnimProperty::Opacity), Some(AnimValue::Scalar(1.0)), "the base is untouched");
+    }
+
+    #[test]
+    fn a_half_turn_about_y_mirrors_and_ninety_about_x_flattens() {
+        let (mut d, page, id) = doc_with_rect();
+        let n = d.node_mut(id).unwrap();
+        n.motion.ensure_track(AnimProperty::RotateY).set_key(0, AnimValue::Scalar(180.0), None);
+        let c = evaluate(&d, page, 0.0).node(id).unwrap().transform.as_coeffs();
+        assert!((c[0] + 1.0).abs() < 1e-9 && (c[3] - 1.0).abs() < 1e-9, "mirrored left to right: {c:?}");
+        assert!((base_position(evaluate(&d, page, 0.0).node(id).unwrap()).x - 100.0).abs() < 1e-6, "about its centre");
+        let n = d.node_mut(id).unwrap();
+        n.motion = Default::default();
+        n.motion.ensure_track(AnimProperty::RotateX).set_key(0, AnimValue::Scalar(90.0), None);
+        let c = evaluate(&d, page, 0.0).node(id).unwrap().transform.as_coeffs();
+        assert!(c[3].abs() < 1e-9 && (c[0] - 1.0).abs() < 1e-9, "edge-on: no height left: {c:?}");
     }
 
     #[test]

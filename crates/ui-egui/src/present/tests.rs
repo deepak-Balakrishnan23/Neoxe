@@ -818,3 +818,91 @@ fn without_a_device_fixed_and_sticky_layers_keep_to_the_window_to_the_end_of_the
     assert!((on_screen(header).min.y - area.min.y).abs() < 1.0, "the fixed header stays at the window's top: {:?}", on_screen(header));
     assert!((on_screen(sticky).min.y - area.min.y).abs() < 1.0, "the sticky bar holds at the window's top: {:?}", on_screen(sticky));
 }
+
+/// Scrolling past the sharp detail asks for the next one right away when none is rendering, so
+/// the view sharpens a step behind the scroll instead of only once it stops.
+#[test]
+fn a_moving_view_asks_for_its_next_detail_while_none_is_rendering() {
+    use neoxe_geom::Rect as R;
+    let mut ui = tall_hidpi(16_384);
+    let ctx = ui.ctx.clone();
+    let doc = ui.app.session.doc().unwrap().clone();
+    let now = ui.time;
+    let p = ui.app.ui.present.as_mut().unwrap();
+    let id = p.current;
+    let whole = R::new(0.0, 0.0, 1440.0, 9701.0);
+    let first = detail_now(p, &ctx, &doc, whole, R::new(0.0, 0.0, 1440.0, 860.0), now).expect("a detail");
+    let before = p.detail_asked.map(|a| a.seq);
+    let past = R::new(0.0, first.bounds.y1 + 100.0, 1440.0, first.bounds.y1 + 960.0);
+    p.detail_texture(&ctx, &doc, id, 2.0, whole, past, true, now);
+    let asked = p.detail_asked.map(|a| a.seq);
+    assert_ne!(asked, before, "a render for the new view while still moving");
+    p.detail_texture(&ctx, &doc, id, 2.0, whole, R::new(0.0, past.y0 + 50.0, 1440.0, past.y1 + 50.0), true, now);
+    assert_eq!(p.detail_asked.map(|a| a.seq), asked, "one at a time while it renders");
+    p.settle_detail(&ctx);
+    let next = p.detail_texture(&ctx, &doc, id, 2.0, whole, past, true, now).expect("the new view's detail");
+    assert!(next.bounds.y0 <= past.y0 && next.bounds.y1 >= past.y1);
+}
+
+/// A frame with keyframes plays its page's timeline in Present: looping, or held at its end.
+#[test]
+fn present_plays_the_timeline_of_an_animated_frame() {
+    use neoxe_doc::anim::motion::{AnimProperty, AnimValue, TimelineSettings};
+    let ctx = egui::Context::default();
+    let mut doc = Document::new("m");
+    let page = doc.first_page().unwrap();
+    let frame = doc.create(page, neoxe_doc::NodeKind::Frame, "F", 0.0, 0.0, 200.0, 100.0).unwrap();
+    let card = doc.create(frame, neoxe_doc::NodeKind::Rectangle, "Card", 0.0, 0.0, 20.0, 20.0).unwrap();
+    assert_eq!(super::actions::motion_clock(&ctx, &doc, frame, 0.5), None, "nothing animated, nothing plays");
+    let tr = doc.node_mut(card).unwrap().motion.ensure_track(AnimProperty::Opacity);
+    tr.set_key(0, AnimValue::Scalar(0.0), None);
+    tr.set_key(1000, AnimValue::Scalar(1.0), None);
+    doc.timelines.insert(page, TimelineSettings { duration_ms: 1000, fps: 10, looping: true });
+    let (ms, f) = super::actions::motion_clock(&ctx, &doc, frame, 1.25).unwrap();
+    assert!((ms - 250.0).abs() < 1.0 && f == 2, "looped: {ms} ms, frame {f}");
+    doc.timelines.insert(page, TimelineSettings { duration_ms: 1000, fps: 10, looping: false });
+    let (ms, _) = super::actions::motion_clock(&ctx, &doc, frame, 3.0).unwrap();
+    assert!((ms - 1000.0).abs() < 1.0, "held at the end: {ms}");
+}
+
+/// A long page (too big for one texture at device scale): after a change inside it, its whole-frame
+/// texture is redrawn off the UI thread, the last one showing meanwhile.
+#[test]
+fn a_long_pages_base_texture_is_redrawn_off_the_ui_thread() {
+    let mut ui = tall_hidpi(16_384);
+    let (id, rev) = {
+        let p = ui.app.ui.present.as_ref().unwrap();
+        (p.current, p.rev)
+    };
+    let old = ui.app.ui.present.as_ref().unwrap().textures.get(&id).map(|t| t.key).expect("a texture");
+    assert_eq!(old.0, rev);
+    ui.app.ui.present.as_mut().unwrap().rev += 1;
+    ui.frame(vec![]);
+    let p = ui.app.ui.present.as_ref().unwrap();
+    assert!(p.base_asked.is_some_and(|a| a.key.0 == rev + 1), "asked of the worker");
+    assert_eq!(p.textures.get(&id).map(|t| t.key), Some(old), "the last one shows until it is ready");
+    let ctx = ui.ctx.clone();
+    ui.app.ui.present.as_mut().unwrap().settle_base(&ctx);
+    assert_eq!(ui.app.ui.present.as_ref().unwrap().textures.get(&id).map(|t| t.key.0), Some(rev + 1));
+}
+
+/// A transition inside a long page (an interactive component changing) plays in the part in view,
+/// at device scale, not over the whole frame at the capped scale.
+#[test]
+fn a_transition_inside_a_long_page_plays_in_view_only() {
+    let mut ui = tall_hidpi(16_384);
+    let now = ui.time;
+    {
+        let p = ui.app.ui.present.as_mut().unwrap();
+        p.begin(Transition::Dissolve, 10.0, neoxe_doc::proto::Easing::Linear, now);
+        p.rev += 1;
+    }
+    ui.frame(vec![]);
+    let p = ui.app.ui.present.as_ref().unwrap();
+    let (_, view, from, to) = p.anim_view.as_ref().expect("the view before and after");
+    assert!(view.height() < 9701.0 / 2.0, "only the part in view: {view:?}");
+    assert_eq!(from.size(), to.size());
+    let px_per_unit = from.size()[0] as f64 / view.width();
+    let whole = p.textures.get(&p.current).unwrap();
+    assert!(px_per_unit > whole.tex.size()[0] as f64 / whole.bounds.width(), "sharper than the whole-frame texture");
+}

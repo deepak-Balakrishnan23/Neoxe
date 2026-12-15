@@ -161,7 +161,7 @@ pub fn specs() -> Vec<CommandSpec> {
         spec!(
             "file.exportPrototypeHtml",
             "Export prototype as HTML",
-            "{path?, page? (page id, default the current page)}  one self-contained HTML file that plays the page's prototype in any browser, offline: every visible top-level frame as an image (starting at the first flow, else the first frame), click interactions that navigate, go back or open a web link as links; returns {frames, warnings (what was left out: other triggers, overlays, scrolling, variables, transitions)} and base64 `data` without a path",
+            "{path?, page? (page id, default the current page)}  one self-contained HTML file that plays the page's prototype in any browser, offline: every visible top-level frame (not component sets) as embedded images, starting at the first flow, else the first frame; tall screens scroll as a page; clicks navigate, go back, open web links and scroll to layers, After delay moves on by itself, and interactive components (Change to, on click or hover) play their variants in place with dissolves; returns {frames, warnings (what was left out: overlays, variables, other triggers, smart animate as a dissolve, motion timelines…)} and base64 `data` without a path",
             false,
             export_prototype_html
         ),

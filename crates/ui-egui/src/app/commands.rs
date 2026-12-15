@@ -303,9 +303,20 @@ impl FigApp {
                     }
                 }
                 #[cfg(not(target_arch = "wasm32"))]
-                "image.editInNexaPhoto" => {
+                "image.editInNexaPhoto" | "image.removeBackground" | "image.upscale" | "image.expand" | "image.erase" => {
                     if let Some(id) = r.data.get("id").and_then(neoxe_engine::params::id_of) {
-                        crate::nexaphoto::start(self, id);
+                        use crate::nexaphoto::{Tool, process, start};
+                        match r.kind.as_str() {
+                            "image.removeBackground" => process(self, id, Tool::RemoveBackground),
+                            "image.upscale" => process(self, id, Tool::Upscale),
+                            "image.expand" => process(self, id, Tool::Expand(r.data["by"].as_f64().unwrap_or(0.25))),
+                            "image.erase" => {
+                                let area = serde_json::from_value(r.data["area"].clone()).unwrap_or([0; 4]);
+                                let markers = serde_json::from_value(r.data["markers"].clone()).unwrap_or_default();
+                                process(self, id, Tool::Erase { area, ellipse: r.data["ellipse"].as_bool().unwrap_or(false), markers });
+                            }
+                            _ => start(self, id),
+                        }
                     }
                 }
                 "canvas.renameLabel" => {

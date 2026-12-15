@@ -338,6 +338,37 @@ pub fn pick_model(prefer: &[&str], models: &[String]) -> Option<String> {
     chat.iter().find(|m| !SMALL.iter().any(|s| m.contains(s))).or(chat.first()).map(|m| m.to_string())
 }
 
+/// Another MCP server the command-line agents (Claude Code, Codex, OpenCode) may use besides
+/// NeoXe's tools: Slack, Notion, GitHub, a design-token service… Remote (HTTP) servers only, so a
+/// connector never runs a program on this computer.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Connector {
+    /// Letters, digits, `-` and `_`; the agent's tools from it are named after it.
+    pub name: String,
+    /// The server's MCP endpoint, `https://…` (or `http://` on this computer).
+    pub url: String,
+    /// Sent with every request, e.g. `Authorization: Bearer …`.
+    #[serde(default)]
+    pub headers: std::collections::BTreeMap<String, String>,
+    #[serde(default = "default_true")]
+    pub enabled: bool,
+}
+
+impl Connector {
+    /// Whether it can be handed to an agent: a usable name (not NeoXe's own) and an HTTPS URL, or
+    /// plain HTTP to this computer.
+    pub fn usable(&self) -> bool {
+        let name_ok = !self.name.is_empty()
+            && self.name.len() <= 40
+            && self.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+            && !self.name.eq_ignore_ascii_case("neoxe");
+        let url = self.url.trim();
+        let local = ["http://127.0.0.1", "http://localhost", "http://[::1]"].iter().any(|p| url.starts_with(p));
+        self.enabled && name_ok && (url.starts_with("https://") || local) && !url.chars().any(char::is_whitespace)
+    }
+}
+
 /// Everything `agents.json` holds.
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -359,6 +390,9 @@ pub struct AgentsFile {
     /// How many versions one request builds (1: just the design, up to 3 side by side).
     #[serde(default = "one")]
     pub variants: u8,
+    /// Other MCP servers the command-line agents may use (see [`Connector`]).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub connectors: Vec<Connector>,
 }
 
 fn one() -> u8 {

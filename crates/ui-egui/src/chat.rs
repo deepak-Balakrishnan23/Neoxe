@@ -536,6 +536,7 @@ impl Chat {
         let worker = Worker::spawn(provider, remote, wake);
         worker.set_auto(self.auto);
         worker.set_review(self.agents.review);
+        let _ = worker.set_connectors(self.agents.connectors.clone());
         if let Some(path) = self.context_path() {
             let _ = worker.set_history(Some(path));
         }
@@ -1164,6 +1165,7 @@ impl Chat {
             && let Some(w) = &self.worker
         {
             let _ = w.set_provider(p);
+            let _ = w.set_connectors(self.agents.connectors.clone());
             w.set_review(self.agents.review);
         }
     }

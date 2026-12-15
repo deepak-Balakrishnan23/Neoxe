@@ -10,7 +10,65 @@ pub(super) fn draw(p: &mut Presenter, painter: &egui::Painter, ctx: &egui::Conte
     let to_tex = p.texture(ctx, &l.disp, p.current, px, now);
     // Transition progress.
     let mut drawn = false;
-    if let Some(a) = &p.anim {
+    // A frame too big for one texture at this scale (a long page): a transition inside it (an
+    // interactive component changing) plays in the part in view, sharp, rather than over the whole
+    // frame at the capped scale, rendered on this thread every frame (#present-slow).
+    let in_view = to_tex.as_ref().filter(|t| texture_scale(ctx, t.bounds, px) < px).and_then(|t| {
+        let shown = l.clip.intersect(l.place.rect(t.bounds));
+        let (a, b) = (l.place.page(shown.min), l.place.page(shown.max));
+        shown.is_positive().then(|| neoxe_geom::Rect::new(a.x, a.y, b.x, b.y))
+    });
+    if let Some(a) = &p.anim
+        && a.from_frame == p.current
+        && let Some(view) = in_view
+    {
+        let raw = ((now - a.start) / a.dur.max(1e-3)).clamp(0.0, 1.0);
+        if raw >= 1.0 {
+            p.anim = None;
+            p.anim_view = None;
+        } else {
+            ctx.request_repaint();
+            let e = a.easing.eval(raw);
+            let scale = texture_scale(ctx, view, px);
+            let at = l.place.rect(view);
+            let on_clip = painter.with_clip_rect(l.clip);
+            if matches!(a.transition, Transition::SmartAnimate) {
+                let tmp = smart_interpolate(&a.from_doc, a.from_frame, &l.disp, p.current, e);
+                if let Some(pix) = neoxe_render::render_area(&tmp, &[p.current], view, scale) {
+                    let img = crate::render_worker::screen_image(&pix, tmp.color_profile);
+                    let tex = match &mut p.anim_tex {
+                        Some(t) => {
+                            t.set(img, egui::TextureOptions::LINEAR);
+                            t.clone()
+                        }
+                        None => {
+                            let t = ctx.load_texture("present-anim", img, egui::TextureOptions::LINEAR);
+                            p.anim_tex = Some(t.clone());
+                            t
+                        }
+                    };
+                    on_clip.image(tex.id(), at, uv, Color32::WHITE);
+                    drawn = true;
+                }
+            } else {
+                let start = a.start;
+                if !p.anim_view.as_ref().is_some_and(|(s, v, ..)| *s == start && same_view(*v, view)) {
+                    let image = |d: &neoxe_doc::Document, name: &str| {
+                        let pix = neoxe_render::render_area(d, &[p.current], view, scale)?;
+                        Some(ctx.load_texture(name, crate::render_worker::screen_image(&pix, d.color_profile), egui::TextureOptions::LINEAR))
+                    };
+                    p.anim_view = image(&a.from_doc, "present-anim-from").zip(image(&l.disp, "present-anim-to")).map(|(f, t)| (start, view, f, t));
+                }
+                if let Some((_, v, from, to)) = &p.anim_view {
+                    // Moves inside a frame play as a dissolve here.
+                    let at = l.place.rect(*v);
+                    on_clip.image(from.id(), at, uv, Color32::WHITE);
+                    on_clip.image(to.id(), at, uv, Color32::WHITE.gamma_multiply(e as f32));
+                    drawn = true;
+                }
+            }
+        }
+    } else if let Some(a) = &p.anim {
         let raw = ((now - a.start) / a.dur.max(1e-3)).clamp(0.0, 1.0);
         if raw >= 1.0 {
             p.anim = None;
