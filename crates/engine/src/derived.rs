@@ -88,6 +88,10 @@ pub fn normalize(doc: &mut Document, before: &Document) {
             }
         }
     }
+    // Curved text keeps its curve around what it says now.
+    for id in live(doc, &touched) {
+        cmd::curve::follow_text(doc, before, id);
+    }
     touched.extend(doc.take_dirty());
     // 2. Instances follow edited main components (and record overrides inside instances).
     let changed = live(doc, &touched);

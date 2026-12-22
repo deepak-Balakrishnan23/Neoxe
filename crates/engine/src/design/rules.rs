@@ -108,6 +108,7 @@ pub(crate) const RULES: &[Rule] = &[
         fixable: false,
         description: "A fixed-size auto layout frame clips children that overflow it, so they are invisible",
     },
+    Rule { id: "target.too-small", severity: Severity::Medium, fixable: false, description: "A layer people tap or click is smaller than 24x24px" },
 ];
 
 pub(crate) fn rule(id: &str) -> Option<&'static Rule> {
@@ -121,7 +122,7 @@ pub(crate) fn enabled(id: &str, preset: DesignPreset) -> bool {
         DesignPreset::Recommended => !matches!(id, "color.accents" | "layout.no-auto-layout"),
         DesignPreset::Strict => true,
         DesignPreset::Accessibility => {
-            matches!(id, "color.contrast" | "color.gradient-text" | "type.too-small" | "layout.text-overflow" | "layout.clipped")
+            matches!(id, "color.contrast" | "color.gradient-text" | "type.too-small" | "layout.text-overflow" | "layout.clipped" | "target.too-small")
         }
     }
 }

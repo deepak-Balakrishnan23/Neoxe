@@ -241,6 +241,7 @@ fn view_allows(ds: &neoxe_engine::DocState) -> bool {
         && ds.focused().is_none()
         && ds.view.pixel_preview_scale().is_none()
         && !(ds.view.proof_srgb && !ds.doc.color_profile.is_srgb())
+        && ds.view.vision.is_none()
 }
 
 /// The largest scale `neoxe_render::render_area` renders at (it clamps to this).

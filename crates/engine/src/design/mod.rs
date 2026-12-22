@@ -38,6 +38,17 @@ pub fn specs() -> Vec<CommandSpec> {
             audit_cmd
         ),
         spec!(
+            "design.checkAccessibility",
+            "Check accessibility",
+            "{}  opens the app's list of the accessibility problems in the selection or page (`design.audit` with `preset: accessibility` returns them)",
+            false,
+            |s, _| {
+                s.doc()?;
+                s.request_ui("dialog.accessibility", json!({}));
+                crate::cmd::ok()
+            }
+        ),
+        spec!(
             "design.fix",
             "Fix design",
             "{scope?: selection|page|document (default: selection when something is selected, else page), ids?: [layer ids] (instead of scope), rules?: [rule ids], preset?: recommended|strict|accessibility (default: the file's), exact?: bool (with ids: repair only findings on those layers, not their descendants), limit?: 1000-1000000 (nodes the walk looks at; default 50000), dryRun?: bool (default false)} → {scope, dryRun, changed, skipped, byRule, before: {score, counts, nodes, findings}, after: {score, counts, nodes, findings}}  repairs the findings marked fixable in one undo step; content, naming and gradients are left alone",
@@ -384,7 +395,7 @@ fn ids_arg(cmd: &str, p: &Value) -> Result<Option<Vec<NodeId>>> {
     Ok(Some(ids))
 }
 
-fn scope_of(s: &Session, cmd: &str, p: &Value) -> Result<(String, Vec<NodeId>, Option<NodeId>, String)> {
+pub(crate) fn scope_of(s: &Session, cmd: &str, p: &Value) -> Result<(String, Vec<NodeId>, Option<NodeId>, String)> {
     let doc = s.doc()?;
     // `ids` names the layers directly (the review window fixes only the findings the user kept).
     // An empty or unknown id checks nothing, which a CI gate must not mistake for a pass.

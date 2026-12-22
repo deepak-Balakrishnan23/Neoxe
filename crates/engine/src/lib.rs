@@ -130,7 +130,7 @@ pub use prefs::{
     clamp_ui_scale,
 };
 pub use session::Forward;
-pub use view_state::ViewState;
+pub use view_state::{ViewState, Vision};
 
 /// The editing session: open documents, the current tool, clipboard and prefs.
 pub struct Session {
@@ -300,6 +300,8 @@ mod branch_versions_tests;
 #[cfg(test)]
 mod brush_tests;
 #[cfg(test)]
+mod bulk_tests;
+#[cfg(test)]
 mod canvas_fixes_tests;
 #[cfg(test)]
 mod code_connect_raw_tests;
@@ -335,6 +337,8 @@ mod connector_anywhere_tests;
 mod convert_container_tests;
 #[cfg(test)]
 mod cursor_tests;
+#[cfg(test)]
+mod curve_tests;
 #[cfg(test)]
 mod custom_keys_tests;
 #[cfg(test)]

@@ -180,32 +180,38 @@ fn set_paint(s: &mut Session, p: &Value) -> Result<Value> {
     let targets = checked_targets(s, p, CMD)?;
     let paint = get(p, "paint").and_then(paint_of).ok_or_else(|| bad(CMD, "`paint` must be a paint"))?;
     for target in &targets {
-        let mut paints = target.paints(s.doc()?).ok_or_else(|| bad(CMD, "invalid target"))?;
-        let Some(slot) = paints.get_mut(target.index) else { return Err(bad(CMD, "invalid paint index")) };
-        if *slot == paint {
-            continue;
+        // Read first: a paint that is there already makes no edit.
+        if target.paint(s.doc()?).as_ref() != Some(&paint) {
+            put_paint(s.doc_mut()?, CMD, target, &paint)?;
         }
-        let old = slot.clone();
-        *slot = paint.clone();
-        let n = s.doc_mut()?.get_mut(target.id)?;
-        // Variables detach only where the edit changed their value; range fills override the node's
-        // paints, whose bindings still belong to the other characters.
-        if let Some((start, end)) = target.range {
-            if let NodeKind::Text(t) = &mut n.kind {
-                t.restyle(start, end, |style| style.fills = Some(paints.clone()));
-            }
-            continue;
-        }
-        if target.fills {
-            n.fills = paints;
-            n.styles.fill = None;
-        } else {
-            n.strokes = paints;
-            n.styles.stroke = None;
-        }
-        rebind_edited_paint(n, target.fills, target.index, &old);
     }
     Ok(json!({"ok": true}))
+}
+
+/// Put `paint` in the slot `target` names, unlinking its colour style and the variables whose value
+/// it changes.
+pub(crate) fn put_paint(doc: &mut Document, cmd: &str, target: &PaintTarget, paint: &Paint) -> Result<()> {
+    let mut paints = target.paints(doc).ok_or_else(|| bad(cmd, "invalid target"))?;
+    let Some(slot) = paints.get_mut(target.index) else { return Err(bad(cmd, "invalid paint index")) };
+    let old = std::mem::replace(slot, paint.clone());
+    let n = doc.get_mut(target.id)?;
+    // Variables detach only where the edit changed their value; range fills override the node's
+    // paints, whose bindings still belong to the other characters.
+    if let Some((start, end)) = target.range {
+        if let NodeKind::Text(t) = &mut n.kind {
+            t.restyle(start, end, |style| style.fills = Some(paints.clone()));
+        }
+        return Ok(());
+    }
+    if target.fills {
+        n.fills = paints;
+        n.styles.fill = None;
+    } else {
+        n.strokes = paints;
+        n.styles.stroke = None;
+    }
+    rebind_edited_paint(n, target.fills, target.index, &old);
+    Ok(())
 }
 
 fn apply_style(s: &mut Session, p: &Value) -> Result<Value> {

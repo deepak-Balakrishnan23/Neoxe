@@ -581,6 +581,8 @@ pub fn show(app: &mut FigApp, ui: &mut Ui, worker: &mut Worker) {
         }
         _ => None,
     };
+    let vision = app.session.ds().ok().and_then(|ds| ds.view.vision);
+    let bg = vision.map_or(bg, |v| render_worker::seen_as(bg, v));
     app.canvas.uncovered = background::paint(&painter, rect, bg, image.map(|(_, r)| r), surround);
     let uv = Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0));
     if let Some((texture, image_rect)) = image {

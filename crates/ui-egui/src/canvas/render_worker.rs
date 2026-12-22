@@ -27,6 +27,7 @@ use std::sync::Arc;
 
 use neoxe_color::ColorProfile;
 use neoxe_doc::{Document, NodeId};
+use neoxe_engine::Vision;
 use neoxe_render::{Begun, Pixmap, Retained, Steps, View, Work};
 // A monotonic clock in the browser too: preview decisions rest on how long renders take there.
 use web_time::Instant;
@@ -66,6 +67,8 @@ pub struct Job {
     pub solo: Option<NodeId>,
     /// Soft-proof sRGB: stripe the colours sRGB can't show.
     pub proof: bool,
+    /// Color vision preview: how the image's colours are changed before it is shown.
+    pub vision: Option<Vision>,
     /// A board's dot grid under the layers.
     pub dots: Option<neoxe_render::Dots>,
     /// The interface is dark: sections draw in dark tones ([`neoxe_render::Options::dark_sections`]).
@@ -172,6 +175,41 @@ fn mark_outside_srgb(image: &mut egui::ColorImage, pix: &Pixmap, profile: ColorP
     }
 }
 
+/// Color vision preview: `image` (sRGB) as someone with `vision` sees it.
+fn see_as(image: &mut egui::ColorImage, vision: Vision) {
+    let table = vision_table(vision);
+    // Neighbours mostly share their colour.
+    let mut last = (egui::Color32::TRANSPARENT, egui::Color32::TRANSPARENT);
+    for px in &mut image.pixels {
+        if *px != last.0 {
+            last = (*px, seen(*px, &table));
+        }
+        *px = last.1;
+    }
+}
+
+/// The page colour around the canvas image, as [`see_as`] shows it.
+pub(crate) fn seen_as(color: egui::Color32, vision: Vision) -> egui::Color32 {
+    seen(color, &vision_table(vision))
+}
+
+/// A vision's matrix, with linear light for each sRGB byte.
+type VisionTable = ([[f32; 3]; 3], [f32; 256]);
+
+fn vision_table(vision: Vision) -> VisionTable {
+    (vision.matrix(), std::array::from_fn(|i| egui::ecolor::linear_f32_from_gamma_u8(i as u8)))
+}
+
+fn seen(color: egui::Color32, (matrix, linear): &VisionTable) -> egui::Color32 {
+    if color.a() == 0 {
+        return color;
+    }
+    let [r, g, b, a] = color.to_srgba_unmultiplied();
+    let [r, g, b] = [r, g, b].map(|v| linear.get(usize::from(v)).copied().unwrap_or_default());
+    let [r, g, b] = matrix.map(|[x, y, z]| egui::ecolor::gamma_u8_from_linear_f32(x * r + y * g + z * b));
+    egui::Color32::from_rgba_unmultiplied(r, g, b, a)
+}
+
 /// The canvas is a preview: what's too small to see in detail at this zoom is approximated.
 fn options(job: &Job) -> neoxe_render::Options {
     neoxe_render::Options {
@@ -202,11 +240,19 @@ fn done(job: &Job, view: View, pix: &Pixmap, work: Work, ms: f64, coarse: bool, 
     let patches =
         patched.filter(|_| !job.proof && job.highlighter_generation.is_none()).and_then(|areas| screen_patches(pix, areas, job.doc.color_profile));
     let image = match patches {
-        Some(parts) => Pixels::Patches(parts),
+        Some(mut parts) => {
+            if let Some(v) = job.vision {
+                parts.iter_mut().for_each(|(_, part)| see_as(part, v));
+            }
+            Pixels::Patches(parts)
+        }
         None => {
             let mut image = screen_image(pix, job.doc.color_profile);
             if job.proof {
                 mark_outside_srgb(&mut image, pix, job.doc.color_profile);
+            }
+            if let Some(v) = job.vision {
+                see_as(&mut image, v);
             }
             Pixels::Whole(image)
         }
@@ -256,13 +302,20 @@ fn same_view(a: &View, b: &View) -> bool {
         == (b.origin.0.to_bits(), b.origin.1.to_bits(), b.scale.to_bits(), b.width, b.height)
 }
 
+/// What is put on an image after it is rendered: a soft proof's stripes, a color vision.
+type Marks = (bool, Option<Vision>);
+
+fn marks_of(job: &Job) -> Marks {
+    (job.proof, job.vision)
+}
+
 /// The coarse image of the area around the view ([`surround_view`]), kept between requests.
 #[derive(Default)]
 pub struct Surround {
     retained: Retained,
-    /// The file, page and view of the image handed over last, and whether it was soft-proofed
-    /// (marked after the render, so the kept image can't tell).
-    of: Option<(u64, NodeId, View, bool)>,
+    /// The file, page and view of the image handed over last, and whether it was soft-proofed and
+    /// in which color vision (both put on after the render, so the kept image can't tell).
+    of: Option<(u64, NodeId, View, Marks)>,
 }
 
 impl Surround {
@@ -286,14 +339,14 @@ impl Surround {
         let same = self
             .of
             .as_ref()
-            .is_some_and(|(uid, page, have, proof)| *uid == job.uid && *page == job.page && *proof == job.proof && same_view(have, &view));
+            .is_some_and(|(uid, page, have, marks)| *uid == job.uid && *page == job.page && *marks == marks_of(job) && same_view(have, &view));
         let t0 = Instant::now();
         let d = guarded(&mut self.retained, |r| {
             let (snapped, pix, work) = r.render(&job.doc, job.page, &view, &options(job))?;
             (!(same && work == Work::Reused)).then(|| done(job, snapped, pix, work, t0.elapsed().as_secs_f64() * 1000.0, true, None))
         });
         if d.is_some() {
-            self.of = Some((job.uid, job.page, view, job.proof));
+            self.of = Some((job.uid, job.page, view, marks_of(job)));
         }
         d
     }
@@ -323,8 +376,8 @@ pub struct Renders {
     /// The number of the image `full` keeps: every image drawn there gets the next one
     /// ([`Done::frame`]), handed to the canvas or not.
     frame: u64,
-    /// Whether that image was handed over with a soft proof's stripes ([`Job::proof`]).
-    frame_proofed: bool,
+    /// Whether that image was handed over with a soft proof's stripes, and in which color vision.
+    frame_marks: Marks,
     #[cfg(test)]
     refine_gate: Option<RefineGate>,
 }
@@ -355,7 +408,7 @@ fn same_settings(a: &Job, b: &Job) -> bool {
         && a.outlined == b.outlined
         && a.skip == b.skip
         && a.solo == b.solo
-        && a.proof == b.proof
+        && marks_of(a) == marks_of(b)
         && a.dots == b.dots
 }
 
@@ -398,7 +451,7 @@ impl Renders {
             preview_after_ms: ms,
             steps: None,
             frame: 0,
-            frame_proofed: false,
+            frame_marks: Marks::default(),
             #[cfg(test)]
             refine_gate: None,
         }
@@ -474,10 +527,10 @@ impl Renders {
         done
     }
 
-    /// `d`, an image drawn in `full` just now for a job with soft proof `proofed`, numbered.
-    fn numbered(&mut self, d: Done, proofed: bool) -> Done {
+    /// `d`, an image drawn in `full` just now for a job with `marks`, numbered.
+    fn numbered(&mut self, d: Done, marks: Marks) -> Done {
         self.frame += 1;
-        self.frame_proofed = proofed;
+        self.frame_marks = marks;
         Done { frame: self.frame, ..d }
     }
 
@@ -489,7 +542,7 @@ impl Renders {
             Some(gate) => gate(job, done),
             None => done,
         };
-        let done = done.map(|d| self.numbered(d, job.proof));
+        let done = done.map(|d| self.numbered(d, marks_of(job)));
         if let Some(d) = &done {
             self.keep(job, d);
             if d.work == Work::Full {
@@ -541,7 +594,7 @@ impl Renders {
                 // The image of the job it was started for: its document's colour profile, its
                 // proof setting and its request time.
                 let drawn = done(&drawn_for, view, pix, Work::Full, spent, false, None);
-                let drawn = self.numbered(drawn, drawn_for.proof);
+                let drawn = self.numbered(drawn, marks_of(&drawn_for));
                 // Drawn for this very request: shown, done. Otherwise kept, then started on like
                 // any render: an edit, a pan or images that came meanwhile are patched in, or it
                 // is drawn again in steps (never all at once here), this one shown till then.
@@ -568,8 +621,8 @@ impl Renders {
         // over the patches.
         // Not when that image was handed over with a soft proof's stripes on it: the renderer's
         // image has none, so patches of it (none at all, when only the proof was turned off)
-        // would leave them on the texture.
-        let held = holds.is_some_and(|f| f == self.frame) && !self.frame_proofed;
+        // would leave them on the texture. In another color vision, likewise.
+        let held = holds.is_some_and(|f| f == self.frame) && self.frame_marks == (false, job.vision);
         let full = &mut self.full;
         let begun = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let (view, work) = match full.begin(&job.doc, job.page, &job.view, &options(job), rows) {
@@ -597,7 +650,7 @@ impl Renders {
             }
             Ok(Err(d)) => {
                 // An image drawn now gets its number; one drawn in steps just before has it.
-                let d = d.map(|(d, new)| if new { self.numbered(d, job.proof) } else { d });
+                let d = d.map(|(d, new)| if new { self.numbered(d, marks_of(job)) } else { d });
                 Some(Refined::Done(self.finished(job, d)))
             }
             Err(_) => {
@@ -740,22 +793,21 @@ impl Worker {
         let surround_asked = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let surround_done = Arc::new(std::sync::atomic::AtomicU64::new(0));
         let (asked, surrounded) = (surround_asked.clone(), surround_done.clone());
-        let surrounding =
-            std::thread::Builder::new().name("neoxe-render-surround".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
-                let mut surround = Surround::default();
-                while let Ok((mut seq, mut job)) = around.recv() {
-                    while let Ok(newer) = around.try_recv() {
-                        (seq, job) = newer;
-                    }
-                    if let Some(d) = surround.render(&job) {
-                        if surround_tx.send(d).is_err() {
-                            break;
-                        }
-                        surround_ctx.request_repaint_of(viewport);
-                    }
-                    surrounded.store(seq, std::sync::atomic::Ordering::SeqCst);
+        let surrounding = std::thread::Builder::new().name("neoxe-render-surround".into()).stack_size(neoxe_render::RENDER_STACK).spawn(move || {
+            let mut surround = Surround::default();
+            while let Ok((mut seq, mut job)) = around.recv() {
+                while let Ok(newer) = around.try_recv() {
+                    (seq, job) = newer;
                 }
-            });
+                if let Some(d) = surround.render(&job) {
+                    if surround_tx.send(d).is_err() {
+                        break;
+                    }
+                    surround_ctx.request_repaint_of(viewport);
+                }
+                surrounded.store(seq, std::sync::atomic::Ordering::SeqCst);
+            }
+        });
         if let Err(e) = surrounding {
             log::error!("render surround thread: {e}");
         }

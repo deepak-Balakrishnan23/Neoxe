@@ -15,6 +15,7 @@ pub(super) struct JobKey {
     /// Text lays out anew when fonts arrive (system fonts load in the background).
     fonts: u64,
     proof: bool,
+    vision: Option<neoxe_engine::Vision>,
     dots: Option<neoxe_render::Dots>,
     dark_sections: bool,
     pub(super) highlighter_generation: Option<u64>,
@@ -133,6 +134,7 @@ pub(super) fn request_render(
         solo: ds.focused(),
         fonts: neoxe_text::layout_generation(),
         proof,
+        vision: ds.view.vision,
         dots,
         dark_sections,
         highlighter_generation,
@@ -158,6 +160,7 @@ pub(super) fn request_render(
         skip,
         solo: key.solo,
         proof,
+        vision: key.vision,
         dots,
         dark_sections,
         uid: ds.uid,

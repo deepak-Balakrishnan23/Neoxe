@@ -1510,6 +1510,9 @@ click or drag across regions with `pointer` to merge, add `alt` to remove; `shap
 
 ### Text on a path and pattern fills
 
+- **Curved text**: `text.curve {amount, ids?}` bends text along an arc: `amount` 100 is nearly a full
+  circle with the middle up, negative values bend it the other way, 0 is a straight line again. The
+  arc is remade as the text, font or size changes, so no letter runs off its end.
 - **Text on a path**: `text.onPath {text?, path?, start?, flip?}` (default: the selected text layer
   and the other selected layer) puts a text layer on a vector's or shape's path: the text takes the
   path layer's place, transform and box, and the path layer is removed (`edit.undo` brings it back).
@@ -2465,6 +2468,36 @@ Keep the targets fixed throughout a live interaction. A color becoming equal to 
 must not add slots to the gesture. Invalid or missing targets fail atomically. Direct paint edits
 detach bindings on changed paint values (opacity alone keeps the color binding); a text-range edit preserves the node bindings other
 characters still inherit. Each mutating command is one undo step (an interaction can group them).
+
+### Changing many layers at once
+
+- **Bulk change**: `edit.bulkChange {property, from, to, scope?, ids?, linked?, dryRun?}` sets every
+  `from` to `to` for one property: `fontSize`, `lineHeight` (`auto`, px or `"150%"`),
+  `cornerRadius`, `spacing` (auto layout gaps and padding), `opacity` (0..1) or `color` (fills,
+  strokes, text and gradient stops, each keeping its opacity). Text with mixed styles changes only
+  in the characters that match. It returns `{layers, linked}`: how many layers change, and how many
+  match through a shared style or variable; those stay as they are unless `linked` is true, which
+  unlinks them. `dryRun` only counts.
+- **Replace fonts**: `text.replaceFonts {fonts: {"Old family": "New family"}, scope?, ids?}` sets
+  all text in the old families in the new ones, each character in the new family's nearest weight
+  and slant. `document` also changes the file's own text styles and font family variables, so text
+  linked to them stays linked and follows; on a page or selection, linked text keeps its link with
+  the font as a local change. It returns `{layers, styles, variables, warnings}`.
+
+`scope` is `selection`, `page` or `document` (default: the selection, else the page). Main components
+change before their instances, so instances follow without overrides. Each command is one undo step,
+and none when nothing matched. The app has both as windows: Edit ▸ Bulk change and Text ▸ Replace fonts.
+
+### Accessibility and color vision
+
+`design.audit {preset: "accessibility"}` checks contrast, gradient text, small and cut-off text, and
+tap targets under 24 × 24 px (WCAG 2.2, 2.5.8): layers with a click, press or mouse-down
+interaction, and components and instances named like a button, checkbox, radio or switch.
+`design.fix` with the same preset repairs the fixable ones; Edit ▸ Check accessibility
+(`design.checkAccessibility`) is its window in the app. `view.visionProtanopia`,
+`view.visionDeuteranopia`, `view.visionTritanopia` and `view.visionGrayscale {on?}` (View ▸ Color
+vision, one at a time) draw the app's canvas as people with that vision see it, so `screenshot
+{window: true}` shows it; the file, exports and renders don't change.
 
 ### Colour contrast
 

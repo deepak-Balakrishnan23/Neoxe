@@ -3,9 +3,11 @@
 pub mod animation;
 mod animation_export;
 pub mod arrange;
+pub mod bulk;
 pub mod comment;
 pub mod component;
 pub mod create;
+pub mod curve;
 pub mod edit;
 pub mod facilitate;
 pub mod file;
@@ -89,6 +91,8 @@ fn registry() -> &'static Registry {
         list.extend(view::specs());
         list.extend(crate::keymap::specs());
         list.extend(text::specs());
+        list.extend(curve::specs());
+        list.extend(bulk::specs());
         list.extend(crate::fonts::specs());
         #[cfg(not(target_arch = "wasm32"))]
         list.extend(crate::icons::specs());

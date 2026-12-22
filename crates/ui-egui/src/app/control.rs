@@ -113,6 +113,7 @@ impl FigApp {
         state["uiScale"] = json!({"choice": self.session.prefs.ui_scale, "zoom": self.ui.ui_scale.zoom, "drawn": self.ui.ui_scale.drawn, "limited": self.ui.ui_scale.limited});
         state["pendingOpens"] = json!(self.ui.pending_opens.len());
         state["missingFonts"] = json!(self.ui.missing_fonts.as_ref().map(missing_fonts::Shown::inspect));
+        state["accessibility"] = json!(self.ui.accessibility.as_ref().map(crate::dialogs::accessibility::Shown::inspect));
         state["presentTabs"] = tabs::present_tabs_inspect(self);
         state["viewOnly"] = json!(self.ui.view_only.as_ref().map(crate::view_only::ViewOnly::inspect));
         state["frameTimes"] = self.frame_stats.times();

@@ -4,7 +4,7 @@ use neoxe_color::{Color, Paint};
 use neoxe_doc::{
     AutoLayout, Brush, ChildLayout, DecorationStyle, DevStatus, Document, Effect, GridTrack, LayoutMode, LetterSpacing, LineHeight, ListStyle,
     MAX_LIST_INDENT, MaskType, Node, NodeId, NodeKind, Sizing, StrokeCap, StrokeProps, TextAutoResize, TextCase, TextData, TextDecoration,
-    TextPosition, WidthPoint, WidthPreset, WidthProfile, style_weight, valid_axis_tag, valid_feature_tag,
+    TextPosition, TextStyle, WidthPoint, WidthPreset, WidthProfile, style_weight, valid_axis_tag, valid_feature_tag,
 };
 use neoxe_geom::{Affine, Point};
 use serde_json::{Map, Value, json};
@@ -1332,22 +1332,27 @@ fn range_of(props: &Map<String, Value>, len: usize) -> (usize, usize) {
     (s.min(len), e.min(len))
 }
 
+/// Set `s` in `family`, whose styles are `styles`: it keeps its style if the family has it, else
+/// takes the nearest weight, italic for italic where there is one.
+pub(crate) fn set_family(s: &mut TextStyle, family: &str, styles: &[String]) {
+    s.font_family = family.to_string();
+    if styles.contains(&s.font_style) {
+        return;
+    }
+    let slanted = |name: &str| ["italic", "oblique"].iter().any(|w| name.to_ascii_lowercase().contains(w));
+    let (want, slant) = (i32::from(s.weight()), s.italic() || slanted(&s.font_style));
+    if let Some(best) = styles.iter().min_by_key(|st| (slanted(st) != slant, (i32::from(style_weight(st)) - want).abs())) {
+        s.font_style = best.clone();
+    }
+}
+
 /// Set one text style property on chars `start..end`.
 pub fn apply_text_style(cmd: &str, t: &mut TextData, start: usize, end: usize, k: &str, v: &Value) -> Result<()> {
     match k {
         "fontFamily" => {
             let fam = string_val(v).ok_or_else(|| bad(cmd, "`fontFamily` must be a string"))?;
-            // Keep the style if the new family has it, else the nearest.
             let styles = neoxe_text::family_styles(&fam);
-            t.restyle(start, end, |s| {
-                s.font_family = fam.clone();
-                if !styles.is_empty() && !styles.contains(&s.font_style) {
-                    let want = s.weight();
-                    if let Some(best) = styles.iter().min_by_key(|st| (i32::from(style_weight(st)) - i32::from(want)).abs()) {
-                        s.font_style = best.clone();
-                    }
-                }
-            });
+            t.restyle(start, end, |s| set_family(s, &fam, &styles));
         }
         "fontStyle" => {
             let st = string_val(v).ok_or_else(|| bad(cmd, "`fontStyle` must be a string"))?;

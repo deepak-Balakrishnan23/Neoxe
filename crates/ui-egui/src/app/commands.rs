@@ -164,6 +164,7 @@ impl FigApp {
             match r.kind.as_str() {
                 "dialog.about" => self.ui.about = true,
                 "dialog.preferences" => self.ui.preferences = true,
+                "dialog.accessibility" => crate::dialogs::accessibility::request(self),
                 "dialog.missingFonts" => missing_fonts::request(self),
                 "dialog.createFromColor" => crate::sampled_color::request(self, &r.data),
                 "panel.shortcuts" => self.ui.shortcuts_panel = !self.ui.shortcuts_panel,

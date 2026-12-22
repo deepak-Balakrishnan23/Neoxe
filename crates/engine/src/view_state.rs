@@ -38,6 +38,8 @@ pub struct ViewState {
     pub frame_outlines: bool,
     /// Soft-proof sRGB: the canvas marks the colours of a Display P3 file that sRGB can't show.
     pub proof_srgb: bool,
+    /// Color vision preview: the canvas is drawn as someone with this vision sees it.
+    pub vision: Option<Vision>,
     pub snap_geometry: bool,
     pub snap_objects: bool,
     pub snap_pixel: bool,
@@ -71,6 +73,7 @@ impl Default for ViewState {
             multiplayer_cursors: true,
             frame_outlines: false,
             proof_srgb: false,
+            vision: None,
             snap_geometry: true,
             snap_objects: true,
             snap_pixel: true,
@@ -205,5 +208,36 @@ impl ViewState {
         let (ox, oy) = self.origin();
         let z = self.zoom.max(1e-9);
         (ox + x / z, oy + y / z)
+    }
+}
+
+/// How the canvas is drawn in the color vision preview (View ▸ Color vision).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Vision {
+    Protanopia,
+    Deuteranopia,
+    Tritanopia,
+    Grayscale,
+}
+
+impl Vision {
+    pub const ALL: [(&'static str, Vision); 4] = [
+        ("view.visionProtanopia", Vision::Protanopia),
+        ("view.visionDeuteranopia", Vision::Deuteranopia),
+        ("view.visionTritanopia", Vision::Tritanopia),
+        ("view.visionGrayscale", Vision::Grayscale),
+    ];
+
+    /// What this vision makes of linear RGB, by rows: full severity in Machado, Oliveira and
+    /// Fernandes, "A Physiologically-based Model for Simulation of Color Vision Deficiency"
+    /// (2009); greyscale is relative luminance.
+    pub fn matrix(self) -> [[f32; 3]; 3] {
+        match self {
+            Vision::Protanopia => [[0.152_286, 1.052_583, -0.204_868], [0.114_503, 0.786_281, 0.099_216], [-0.003_882, -0.048_116, 1.051_998]],
+            Vision::Deuteranopia => [[0.367_322, 0.860_646, -0.227_968], [0.280_085, 0.672_501, 0.047_413], [-0.011_820, 0.042_940, 0.968_881]],
+            Vision::Tritanopia => [[1.255_528, -0.076_749, -0.178_779], [-0.078_411, 0.930_809, 0.147_602], [0.004_733, 0.691_367, 0.303_900]],
+            Vision::Grayscale => [[0.2126, 0.7152, 0.0722]; 3],
+        }
     }
 }

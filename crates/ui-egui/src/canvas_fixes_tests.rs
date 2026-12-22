@@ -86,6 +86,7 @@ fn big_job(doc: &Arc<neoxe_doc::Document>, page: neoxe_doc::NodeId, scale: f64) 
         skip: vec![],
         solo: None,
         proof: false,
+        vision: None,
         dots: None,
         dark_sections: false,
         uid: 0,

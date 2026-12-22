@@ -176,6 +176,8 @@ pub fn invoke(app: &mut FigApp, id: &str) {
             }
         }
         "edit.findReplace" => app.ui.find = Some((String::new(), String::new())),
+        "edit.bulkChange" => crate::dialogs::bulk_change::request(app),
+        "text.replaceFonts" => crate::dialogs::replace_fonts::request(app),
         // The Actions palette invokes commands without parameters. These values are edited in
         // Preferences; sending an empty object would either fail or silently reset a preference.
         "pref.language" | "pref.userName" | "pref.publishServer" | "pref.nudge" => {

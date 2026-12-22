@@ -14,7 +14,9 @@ use crate::export_panel::{export_files, export_layers, save_one, suggested_name}
 use crate::i18n::{self, tr, tr_noop, trf, trn};
 use crate::theme::{Tokens, regular, semibold};
 
+pub mod accessibility;
 mod batch_rename;
+pub mod bulk_change;
 mod color_profile;
 mod export;
 mod menu_input;
@@ -33,6 +35,7 @@ pub mod branch_ui;
 pub mod import_report;
 pub mod missing_fonts;
 pub mod plugins_ui;
+pub mod replace_fonts;
 pub mod sampled_color;
 pub mod updates_ui;
 pub mod variables_panel;
@@ -116,6 +119,45 @@ pub(crate) fn tab_strip<T: Copy + PartialEq>(ui: &mut egui::Ui, t: &Tokens, tabs
     });
 }
 
+/// Which layers a window that checks or changes many of them is about.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Scope {
+    Selection,
+    Page,
+    File,
+}
+
+impl Scope {
+    /// The selection when there is one, else the page.
+    fn initial(app: &FigApp) -> Scope {
+        if app.session.selection().is_empty() { Scope::Page } else { Scope::Selection }
+    }
+
+    /// The engine's name for it.
+    fn id(self) -> &'static str {
+        match self {
+            Scope::Selection => "selection",
+            Scope::Page => "page",
+            Scope::File => "document",
+        }
+    }
+
+    fn label(self) -> &'static str {
+        match self {
+            Scope::Selection => tr("Selection"),
+            Scope::Page => tr("This page"),
+            Scope::File => tr("The whole file"),
+        }
+    }
+}
+
+/// Selection, This page, Whole file: the scope picked, when it is another than `current`.
+fn scope_tabs(ui: &mut egui::Ui, t: &Tokens, current: Scope) -> Option<Scope> {
+    let mut scope = current;
+    tab_strip(ui, t, &[Scope::Selection, Scope::Page, Scope::File], Scope::label, &mut scope);
+    (scope != current).then_some(scope)
+}
+
 /// About ▸ About: the logo, version, blurb and links.
 fn about_body(ui: &mut egui::Ui, t: &Tokens) {
     ui.horizontal(|ui| {
@@ -137,11 +179,7 @@ fn about_body(ui: &mut egui::Ui, t: &Tokens) {
     ui.add_space(12.0);
     ui.label(tr("Interface design and prototyping. A free, open-source, clean-room design tool written from scratch in Rust."));
     ui.add_space(8.0);
-    ui.label(
-        RichText::new(tr("Dual-licensed MIT OR Apache-2.0."))
-            .color(t.text_secondary)
-            .font(regular(11.0)),
-    );
+    ui.label(RichText::new(tr("Dual-licensed MIT OR Apache-2.0.")).color(t.text_secondary).font(regular(11.0)));
 }
 
 /// Escape closes the topmost simple dialog (one without menus of its own), before the canvas's
@@ -161,6 +199,9 @@ pub fn keys(app: &mut FigApp, ctx: &Context) {
         || u.batch_rename.take().is_some()
         || u.import_report.take().is_some()
         || u.missing_fonts.take().is_some()
+        || u.replace_fonts.take().is_some()
+        || u.bulk_change.take().is_some()
+        || u.accessibility.take().is_some()
     {
         return;
     }
@@ -184,6 +225,9 @@ pub(crate) fn open(u: &crate::UiState) -> bool {
         || u.import_report.is_some()
         || !u.fig_import_retries.is_empty()
         || u.missing_fonts.is_some()
+        || u.replace_fonts.is_some()
+        || u.bulk_change.is_some()
+        || u.accessibility.is_some()
         || u.confirm_close
         || matches!(u.close_tab, Some(crate::windows::TabClose::Ask(_)))
         || u.export_preview
@@ -380,6 +424,9 @@ pub fn show(app: &mut FigApp, ctx: &Context) {
         app.ui.find = if open { Some((find, replace)) } else { None };
     }
     batch_rename_dialog(app, ctx);
+    accessibility::show(app, ctx);
+    replace_fonts::show(app, ctx);
+    bulk_change::show(app, ctx);
     menu_input_dialog(app, ctx);
     crate::variables_panel::show(app, ctx);
     crate::dev_compare::show(app, ctx);

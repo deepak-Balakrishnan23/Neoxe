@@ -118,7 +118,35 @@ pub fn typography(app: &mut FigApp, ui: &mut Ui, doc: &Document, sel: &[NodeId])
         font_rows(app, ui, &ids, &styles, editing, &apply_style);
     }
     paragraph_rows(app, ui, doc, &ids, &styles, &apply_style);
-    path_row(app, ui, doc, sel, &ids);
+    // Text curved by its slider has no path to set up.
+    if !curve_row(app, ui, doc, &ids) {
+        path_row(app, ui, doc, sel, &ids);
+    }
+}
+
+/// The Curve slider, for text that isn't on a path people drew; whether any of it is curved.
+fn curve_row(app: &mut FigApp, ui: &mut Ui, doc: &Document, ids: &[NodeId]) -> bool {
+    let amount = |id: &NodeId| doc.node(*id).and_then(|n| n.kind.text()).and_then(neoxe_engine::cmd::curve::amount);
+    let Some(amounts) = ids.iter().map(amount).collect::<Option<Vec<f64>>>() else { return false };
+    let shown = amounts.first().copied().filter(|a| amounts.iter().all(|b| (a - b).abs() < 0.5)).map(f64::round);
+    row(ui, 32.0, |ui| {
+        ui.spacing_mut().item_spacing.x = 8.0;
+        widgets::label(ui, tr("Curve"), Tokens::get(ui.ctx()).text_secondary);
+        let field_w = 56.0;
+        let slider_w = ui.available_width() - field_w - 8.0;
+        let slid = widgets::slider(ui, Id::unique("ty_curve_slider"), -100.0..=100.0, Some(0.0), shown, slider_w, tr("Curve"));
+        let typed = widgets::number_field(ui, Id::unique("ty_curve_field"), Lead::Named(tr("Curve")), shown, "%", field_w, 1.0);
+        let set = match (slid, typed) {
+            (Some((v, done)), _) => Some((v.unwrap_or(0.0), done)),
+            (_, Some(FieldEdit::Set(v))) => Some((v, true)),
+            (_, Some(FieldEdit::Scrub(v, done))) => Some((v, done)),
+            _ => None,
+        };
+        if let Some((v, done)) = set {
+            live(app, "Curve text", "text.curve", json!({"ids": ids, "amount": v.round().clamp(-100.0, 100.0)}), done);
+        }
+    });
+    amounts.iter().any(|a| *a != 0.0)
 }
 
 /// Text on a path: where the text starts, which side it runs on, and taking it off the path; or,

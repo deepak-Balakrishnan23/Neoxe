@@ -169,11 +169,21 @@ exposes to agents, and exported at 2x by NeoXe's own renderer. The source files 
   <tr>
     <td width="50%" valign="top">
       <h3>Type that sets beautifully</h3>
-      Text edited in place on the canvas (with inline IME composition), mixed styles within a paragraph, auto width and auto height, line height, letter and paragraph spacing, decoration, case, lists, OpenType features, variable font axes and text styles, right-to-left and mixed-direction text (Arabic, Hebrew) with the Unicode bidi algorithm, shaped with HarfRust and the open fonts bundled in `fonts/` plus your system fonts.
+      Text edited in place on the canvas (with inline IME composition), mixed styles within a paragraph, auto width and auto height, line height, letter and paragraph spacing, text curved with a slider, decoration, case, lists, OpenType features, variable font axes and text styles, right-to-left and mixed-direction text (Arabic, Hebrew) with the Unicode bidi algorithm, shaped with HarfRust and the open fonts bundled in `fonts/` plus your system fonts.
     </td>
     <td width="50%" valign="top">
       <h3>Prototype and hand off</h3>
       Connections, triggers, actions and Smart Animate-style transitions, variables with conditionals (if / else if / else built in the interaction editor, expressions like <code>count + 1</code>), flows, a presentation view with device frames, hotspot hints and an Inspect panel, a live preview pane, and a click-through export as one HTML file that opens offline in any browser. Alt to measure distances and padding on the canvas, Inspect mode with measurements, annotations in colour-coded categories, a ready-for-dev list with a focus view and Compare changes (before / after with property-level diffs since a frame was marked ready), and code (CSS, HTML, React, Vue, Leptos, SwiftUI, Compose, ArkUI, Flutter, Uno C# Markup) where components take their properties as parameters, comment threads pinned to frames (replies, @mentions, reactions, read state) and named version history. Export any layer at any scale to PNG, JPG, WebP, SVG or PDF.
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" valign="top">
+      <h3>Accessibility checks</h3>
+      Check accessibility lists low contrast, small or cut-off text and small tap targets in the selection, page or file, goes to the layer of each and fixes what it safely can. A color vision preview shows the canvas as people with protanopia, deuteranopia or tritanopia see it, or in greyscale.
+    </td>
+    <td width="50%" valign="top">
+      <h3>Changes across a whole file</h3>
+      Replace fonts lists every font in use and swaps it everywhere, bold staying bold and italic italic. Bulk change turns one text size, line height, corner radius, spacing, opacity or colour into another, counting the matching layers first. Each is one undo step, and components change before their instances.
     </td>
   </tr>
 </table>

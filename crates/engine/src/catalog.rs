@@ -87,6 +87,9 @@ pub static MENU: &[MenuItem] = &[
     m!("Edit", "Delete", "edit.delete"),
     m!("Edit", SEP, ""),
     m!("Edit", "Find and replace…", "edit.findReplace"),
+    // NeoXe's own (in `OWN`).
+    m!("Edit", "Bulk change…", "edit.bulkChange"),
+    m!("Edit", "Check accessibility…", "design.checkAccessibility"),
     m!("Edit", "Copy properties", "edit.copyProperties"),
     m!("Edit", "Paste properties", "edit.pasteProperties"),
     m!("Edit", "Pick color", "edit.pickColor"),
@@ -121,6 +124,11 @@ pub static MENU: &[MenuItem] = &[
     m!("View", "Frame outlines", "view.frameOutlines"),
     // NeoXe's own: the canvas shows sRGB, so Display P3 files can mark what it can't show.
     m!("View", "Soft-proof sRGB", "view.proofSrgb"),
+    // NeoXe's own (in `OWN`): the canvas as people with other color vision see it.
+    m!("View/Color vision", "Protanopia (no red)", "view.visionProtanopia"),
+    m!("View/Color vision", "Deuteranopia (no green)", "view.visionDeuteranopia"),
+    m!("View/Color vision", "Tritanopia (no blue)", "view.visionTritanopia"),
+    m!("View/Color vision", "Grayscale", "view.visionGrayscale"),
     m!("View", SEP, ""),
     m!("View/Panels", "Show/Hide UI", "view.toggleUi"),
     // Not counted by `parity` (in `OWN`).
@@ -247,6 +255,7 @@ pub static MENU: &[MenuItem] = &[
     // NeoXe's own (in `OWN`): math typed into text layers becomes its result.
     m!("Text", "Replace math with result", "text.calculate"),
     m!("Text", "Missing fonts…", "text.missingFonts"),
+    m!("Text", "Replace fonts…", "text.replaceFonts"),
     // Arrange
     m!("Arrange", "Align left", "align.left"),
     m!("Arrange", "Align horizontal centers", "align.hcenter"),
@@ -325,15 +334,22 @@ pub fn items() -> impl Iterator<Item = &'static MenuItem> {
 
 /// Items the parity count leaves out (as it does the `collab.` ones): NeoXe's own, and the
 /// navigation bar's auto-hide, whose place in the reference menu isn't recorded here.
-const OWN: [&str; 19] = [
+const OWN: [&str; 26] = [
+    "design.checkAccessibility",
+    "edit.bulkChange",
     "edit.duplicateAsInstances",
     "file.exportPrototypeHtml",
     "file.newFromTemplate",
     "file.newBoard",
     "help.gettingStarted",
     "text.missingFonts",
+    "text.replaceFonts",
     "text.calculate",
     "image.crop",
+    "view.visionProtanopia",
+    "view.visionDeuteranopia",
+    "view.visionTritanopia",
+    "view.visionGrayscale",
     "text.directionAuto",
     "view.autoHideNavBar",
     "pref.liveDrag",

@@ -446,8 +446,31 @@ impl Ctx<'_> {
         }
         self.check_layout(n, path);
         self.check_clipping(n, path);
+        self.check_target(n, path);
         self.note_accents(n);
         self.check_tokens(n, path);
+    }
+
+    /// WCAG 2.2, 2.5.8: what people tap or click is at least 24 × 24 px. Drawn size: a layer's own
+    /// width and height in its page.
+    fn check_target(&mut self, n: &Node, path: &str) {
+        const MIN: f64 = 24.0;
+        if !is_target(n) {
+            return;
+        }
+        let c = self.doc.world_transform(n.id).as_coeffs();
+        let (w, h) = (n.width * c[0].hypot(c[1]), n.height * c[2].hypot(c[3]));
+        // Half a hundredth of slack: a rotation's rounding is no finding.
+        if w > 0.0 && h > 0.0 && w.is_finite() && h.is_finite() && w.min(h) < MIN - 0.005 {
+            self.push_details(
+                "target.too-small",
+                n.id,
+                path,
+                format!("Tap target is {w:.0}×{h:.0}px, needs {MIN:.0}×{MIN:.0}px"),
+                None,
+                Some(json!({"width": w, "height": h, "needed": MIN})),
+            );
+        }
     }
 
     fn check_naming(&mut self, n: &Node, path: &str) {
@@ -1085,6 +1108,16 @@ impl Ctx<'_> {
             f.reason = Some(reason);
         }
     }
+}
+
+/// Whether people tap or click `n`: it has a click or press interaction, or it is a component or
+/// instance named as a control.
+fn is_target(n: &Node) -> bool {
+    use neoxe_doc::proto::Trigger;
+    const CONTROLS: &[&str] = &["button", "btn", "checkbox", "radio", "switch", "toggle"];
+    n.interactions.iter().any(|i| matches!(i.trigger, Trigger::OnClick | Trigger::OnPress | Trigger::MouseDown | Trigger::MouseUp))
+        || matches!(n.kind, NodeKind::Component { .. } | NodeKind::Instance { .. })
+            && n.name.split(|c: char| !c.is_alphanumeric()).any(|w| CONTROLS.iter().any(|c| w.eq_ignore_ascii_case(c)))
 }
 
 /// The layer's name, or a stand-in when it has none; long names are cut so paths stay readable.

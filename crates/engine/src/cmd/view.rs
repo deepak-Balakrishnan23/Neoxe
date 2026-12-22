@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use super::{CommandSpec, ok};
 use crate::params::{boolean, get, num, num_or, req_index, req_num, req_string, string};
 use crate::tools::ToolId;
-use crate::{EngineError, Result, Session, ViewState, bad, spec};
+use crate::{EngineError, Result, Session, ViewState, Vision, bad, spec};
 
 /// The active document's view state, for changing it.
 fn view(s: &mut Session) -> Result<&mut ViewState> {
@@ -74,10 +74,25 @@ pub fn checked(s: &Session, id: &str) -> Option<bool> {
         _ => {}
     }
     let mut v = s.ds().ok()?.view.clone();
+    if let Some((_, vision)) = Vision::ALL.iter().find(|(k, _)| *k == id) {
+        return Some(v.vision == Some(*vision));
+    }
     if id == "view.pixelPreview" {
         return Some(v.pixel_preview);
     }
     TOGGLES.iter().find(|(k, ..)| *k == id).map(|(_, f, _)| *f(&mut v))
+}
+
+/// Color vision preview: one kind at a time, so turning one on turns the others off.
+fn vision(s: &mut Session, p: &Value, vision: Vision) -> Result<Value> {
+    let v = view(s)?;
+    let on = boolean(p, "on").unwrap_or(v.vision != Some(vision));
+    if on {
+        v.vision = Some(vision);
+    } else if v.vision == Some(vision) {
+        v.vision = None;
+    }
+    Ok(json!({"on": on}))
 }
 
 /// Pixel preview: toggles, or turns on at a resolution of 1x or 2x.
@@ -444,6 +459,34 @@ pub fn specs() -> Vec<CommandSpec> {
             "{on?}  mark the colours of a Display P3 file that sRGB screens and files can't show",
             false,
             |s, p| { toggle(s, p, "view.proofSrgb") }
+        ),
+        spec!(
+            "view.visionProtanopia",
+            "Protanopia (no red)",
+            "{on?}  draw the canvas as someone with protanopia sees it (one color vision at a time); the file and exports don't change",
+            false,
+            |s, p| { vision(s, p, Vision::Protanopia) }
+        ),
+        spec!(
+            "view.visionDeuteranopia",
+            "Deuteranopia (no green)",
+            "{on?}  draw the canvas as someone with deuteranopia sees it (one color vision at a time); the file and exports don't change",
+            false,
+            |s, p| { vision(s, p, Vision::Deuteranopia) }
+        ),
+        spec!(
+            "view.visionTritanopia",
+            "Tritanopia (no blue)",
+            "{on?}  draw the canvas as someone with tritanopia sees it (one color vision at a time); the file and exports don't change",
+            false,
+            |s, p| { vision(s, p, Vision::Tritanopia) }
+        ),
+        spec!(
+            "view.visionGrayscale",
+            "Grayscale",
+            "{on?}  draw the canvas without color (one color vision at a time); the file and exports don't change",
+            false,
+            |s, p| { vision(s, p, Vision::Grayscale) }
         ),
         spec!("view.snapGeometry", "Snap to geometry", "{on?}", false, |s, p| toggle(s, p, "view.snapGeometry")),
         spec!("view.snapObjects", "Snap to objects", "{on?}", false, |s, p| toggle(s, p, "view.snapObjects")),

@@ -1142,3 +1142,23 @@ fn a_bad_parent_error_names_the_node() {
     assert!(err.contains("TEXT \"Label\""), "{err}");
     assert!(err.contains("can't contain"), "{err}");
 }
+
+/// WCAG 2.2, 2.5.8: a tappable layer under 24 px either way; what isn't tappable may be small.
+#[test]
+fn reports_small_tap_targets() {
+    let mut s = Session::new();
+    let mut frame = |name: &str, w: f64, h: f64| {
+        id(&ex(&mut s, "node.create", json!({"type": "frame", "x": 0, "y": 0, "width": w, "height": h, "props": {"name": name}})))
+    };
+    let (small, large, plain, tapped) =
+        (frame("Close button", 40.0, 20.0), frame("Buy button", 40.0, 24.0), frame("Button row", 40.0, 8.0), frame("Card", 23.0, 200.0));
+    ex(&mut s, "component.create", json!({"ids": [small]}));
+    ex(&mut s, "component.create", json!({"ids": [large]}));
+    ex(&mut s, "node.set", json!({"id": tapped, "interactions": [{"trigger": {"type": "onClick"}, "actions": [{"type": "back"}]}]}));
+    let r = ex(&mut s, "design.audit", json!({"scope": "page", "preset": "accessibility"}));
+    let found = rule_nodes(&r, "target.too-small");
+    let tree = s.doc().unwrap();
+    let names: Vec<&str> = found.iter().map(|i| tree.node(NodeId(*i)).unwrap().name.as_str()).collect();
+    assert_eq!(names, ["Close button", "Card"], "{r}");
+    assert!(!found.contains(&plain.0));
+}

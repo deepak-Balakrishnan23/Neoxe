@@ -234,7 +234,11 @@ fn text_commands_apply_to_edited_range() {
             assert!(crate::textedit::selected_range(&s).is_some());
             continue;
         }
-        let p = if item.id == "text.link" { json!({"url": "u"}) } else { json!({}) };
+        let p = match item.id {
+            "text.link" => json!({"url": "u"}),
+            "text.replaceFonts" => json!({"fonts": {"Old Sans": "Inter"}}),
+            _ => json!({}),
+        };
         if crate::find_command(item.id).is_some() {
             s.execute(item.id, &p).unwrap_or_else(|e| panic!("{}: {e}", item.id));
         }

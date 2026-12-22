@@ -27,15 +27,10 @@ pub struct Missing {
 /// installed fonts are indexed in the background: ask once that's done
 /// (`neoxe_text::installed_fonts_known`), or every installed family counts as missing.
 pub fn missing(doc: &Document) -> Vec<Missing> {
-    // Lower-case family → (spelling, the text layers that use it).
-    let mut used: BTreeMap<String, (String, BTreeSet<NodeId>)> = BTreeMap::new();
-    each_font(doc, |family, _, layer| {
-        let e = used.entry(family.to_lowercase()).or_insert_with(|| (family.to_string(), BTreeSet::new()));
-        e.1.extend(layer);
-    });
-    used.into_values()
+    families(doc, None)
+        .into_iter()
         .filter(|(family, _)| !neoxe_text::has_family(family))
-        .map(|(family, layers)| Missing { source: source(&family), family, layers: layers.len() })
+        .map(|(family, layers)| Missing { source: source(&family), family, layers })
         .collect()
 }
 
@@ -227,25 +222,44 @@ mod no_download {
 #[cfg(target_arch = "wasm32")]
 pub use no_download::{allow_downloads, downloadable, downloads, downloads_allowed, source};
 
-/// Every string value of variable `id` in any mode, following aliases (each variable once).
-fn string_values(vars: &Variables, id: &str) -> Vec<String> {
-    let mut out = Vec::new();
+/// Variable `id` and the ones its aliases lead to in any mode (each once).
+fn aliased(vars: &Variables, id: &str) -> BTreeSet<String> {
     let mut seen = BTreeSet::new();
     let mut todo = vec![id.to_string()];
     while let Some(id) = todo.pop() {
-        if !seen.insert(id.clone()) {
-            continue;
-        }
-        let Some(var) = vars.get_by_id(&id) else { continue };
-        for v in var.values.values() {
-            match v {
-                VariableValue::String(s) => out.push(s.clone()),
-                VariableValue::Alias(a) => todo.push(a.clone()),
-                _ => {}
-            }
+        if seen.insert(id.clone())
+            && let Some(var) = vars.get_by_id(&id)
+        {
+            todo.extend(var.values.values().filter_map(|v| if let VariableValue::Alias(a) = v { Some(a.to_string()) } else { None }));
         }
     }
-    out
+    seen
+}
+
+/// Every string value of variable `id` in any mode, following aliases (each variable once).
+fn string_values(vars: &Variables, id: &str) -> Vec<String> {
+    let strings = |id: &String| vars.get_by_id(id).into_iter().flat_map(|var| var.values.values());
+    aliased(vars, id).iter().flat_map(strings).filter_map(|v| if let VariableValue::String(s) = v { Some(s.clone()) } else { None }).collect()
+}
+
+/// The variables that name the family of a layer's or text style's font.
+pub(crate) fn family_variables(doc: &Document) -> BTreeSet<String> {
+    let bound = doc.nodes().map(|n| &n.bound).chain(doc.styles.iter().map(|s| &s.bound));
+    let ids: BTreeSet<&VariableId> = bound.filter_map(|b| b.get("fontFamily")).collect();
+    ids.into_iter().flat_map(|id| aliased(&doc.variables, id)).collect()
+}
+
+/// The families text is set in, by name, each with how many text layers use it: in the layers
+/// `within`, or the whole document's, whose text styles and variables count too (0 layers).
+pub fn families(doc: &Document, within: Option<&BTreeSet<NodeId>>) -> Vec<(String, usize)> {
+    // Lower-case family → (spelling, the text layers that use it).
+    let mut used: BTreeMap<String, (String, BTreeSet<NodeId>)> = BTreeMap::new();
+    each_font(doc, |family, _, layer| {
+        if within.is_none_or(|w| layer.is_some_and(|l| w.contains(&l))) {
+            used.entry(family.to_lowercase()).or_insert_with(|| (family.to_string(), BTreeSet::new())).1.extend(layer);
+        }
+    });
+    used.into_values().map(|(family, layers)| (family, layers.len())).collect()
 }
 
 /// Auto-sizing text layers measure their boxes again: a box measured while its family was missing

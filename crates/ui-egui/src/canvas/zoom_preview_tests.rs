@@ -90,6 +90,7 @@ pub(super) fn job(doc: &Arc<Document>, page: NodeId, uid: u64, view: View) -> Jo
         skip: vec![],
         solo: None,
         proof: false,
+        vision: None,
         dots: None,
         dark_sections: false,
         uid,
